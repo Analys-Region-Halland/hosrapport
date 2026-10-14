@@ -486,5 +486,101 @@
     ],
     "kategori": "metod",
     "granskad": false
+  },
+  {
+    "id": "patientvald-vantan",
+    "term": "Patientvald väntan",
+    "former": ["patientvald väntan", "PvV"],
+    "kort": "När patienten tackar nej till en erbjuden tid inom vårdgarantins gräns och själv väljer att vänta längre.",
+    "lang": "Patienten måste ha fått en konkret tid inom gränsen. Svarar patienten inte, eller bokas tiden om, räknas det inte som patientvald väntan. I kapitlet Tillgänglighet räknas patienten med till och med gränsen men inte därefter. Den som själv valt att vänta är inget brott mot garantin.",
+    "kalla": { "namn": "Riktlinjer för avvikelseregistrering, SKR", "url": "https://extra.skr.se/download/18.732d4d10178e9a5063710bdc/1619009024044/Riktlinjer%20avvikelser%20version%201.5%202020-09-04%20(2).pdf" },
+    "se_aven": ["medicinskt-orsakad-vantan", "vardgaranti"],
+    "kategori": "vard",
+    "granskad": false
+  },
+  {
+    "id": "medicinskt-orsakad-vantan",
+    "term": "Medicinskt orsakad väntan",
+    "former": ["medicinskt orsakad väntan", "MoV"],
+    "kort": "När vårdpersonal bedömer att patientens tillstånd ännu inte tillåter den planerade vården, så att patienten inte väntar aktivt.",
+    "lang": "Patienten räknas då inte bland de väntande i vårdgarantins mått. Registreringen kräver en medicinsk bedömning och används också för till exempel patienter på behandlingshem. Olika praxis mellan enheter påverkar andelen inom gränsen.",
+    "kalla": { "namn": "Riktlinjer för avvikelseregistrering, SKR", "url": "https://extra.skr.se/download/18.732d4d10178e9a5063710bdc/1619009024044/Riktlinjer%20avvikelser%20version%201.5%202020-09-04%20(2).pdf" },
+    "se_aven": ["patientvald-vantan", "sarskilt-orsakad-vantan"],
+    "kategori": "vard",
+    "granskad": false
+  },
+  {
+    "id": "sarskilt-orsakad-vantan",
+    "term": "Särskilt orsakad väntan",
+    "former": ["särskilt orsakad väntan", "SoV"],
+    "kort": "Väntan i barn- och ungdomspsykiatrin som beror på barnets eller familjens situation, till exempel en tillfälligt belastad social situation.",
+    "lang": "Andra exempel är föräldrar som är oeniga, behandling som ska samordnas med skolstart eller behandling i grupp. Barnet räknas då inte bland de väntande. Koden finns bara i barn- och ungdomspsykiatrin; regioner som inte kan registrera den använder medicinskt orsakad väntan.",
+    "kalla": { "namn": "Riktlinjer för avvikelseregistrering, SKR", "url": "https://extra.skr.se/download/18.732d4d10178e9a5063710bdc/1619009024044/Riktlinjer%20avvikelser%20version%201.5%202020-09-04%20(2).pdf" },
+    "se_aven": ["medicinskt-orsakad-vantan"],
+    "kategori": "vard",
+    "granskad": false
+  },
+  {
+    "id": "medicinskt-maldatum",
+    "term": "Medicinskt måldatum",
+    "former": ["medicinska måldatumet", "medicinskt måldatum", "måldatumet", "måldatum"],
+    "kort": "Det datum då ett återbesök eller en åtgärd senast bör ske enligt en medicinsk bedömning av patientens behov.",
+    "lang": "Återbesök omfattas inte av vårdgarantin. I stället sätter vården ett måldatum för varje patient, och uppföljningen mäter hur stor andel som får sitt återbesök i tid. Måttet förutsätter att måldatum registreras; återbesök utan måldatum syns inte.",
+    "kalla": { "namn": "Väntetidsdatabasen, Socialstyrelsen", "url": "https://www.socialstyrelsen.se/statistik-och-data/register/vantetidsdatabasen/" },
+    "se_aven": ["vardgaranti"],
+    "kategori": "vard",
+    "granskad": false
+  },
+  {
+    "id": "vantetidsprofil",
+    "term": "Väntetidsprofil",
+    "former": ["väntetidsprofilen", "väntetidsprofil"],
+    "kort": "Fördelningen av de väntande, eller av dem som fått vård, på väntetid: 0–30, 31–60, 61–90 och över 90 dagar.",
+    "lang": "Profilen visar i en bild både hur stor kön är och hur stor del av den som redan har passerat gränserna. Andelen inom 30, 60 och 90 dagar är olika snitt i samma fördelning. Därför är gränserna ett val i samma indikator och inte egna indikatorer.",
+    "se_aven": ["skuggmatt", "kobalans"],
+    "kategori": "statistik",
+    "granskad": false
+  },
+  {
+    "id": "kobalans",
+    "term": "Köbalans",
+    "former": ["köbalansen", "köbalans"],
+    "kort": "Antalet som fått vård i procent av antalet som tillkommit i kön under samma period. Över 100 procent betyder att kön krymper.",
+    "lang": "Kön ändras med nya beslut minus genomförda minus de som avslutas utan att vården blir av. Ett par månader under 100 procent märks snart som längre väntan. Sommaren ger nästan alltid en låg köbalans, eftersom produktionen faller mer än remisserna.",
+    "se_aven": ["vantetidsprofil"],
+    "kategori": "statistik",
+    "granskad": false
+  },
+  {
+    "id": "skuggmatt",
+    "term": "Skuggmått",
+    "former": ["skuggmåttet", "skuggmåtten", "skuggmått"],
+    "kort": "Ett mått som följs inför en regel som ännu inte gäller, här gränserna 30 och 60 dagar i den föreslagna skärpta vårdgarantin.",
+    "lang": "SOU 2026:38 föreslår 30 dagar till medicinsk bedömning och 60 dagar till varje följande steg, med undersökningar inräknade, från juli 2028. Skuggmåtten har inget beslutat mål och därför ingen status. De visar hur långt regionen har kvar till de nya gränserna.",
+    "kalla": { "namn": "Behovsstyrd vård, SOU 2026:38", "url": "https://www.regeringen.se/rattsliga-dokument/statens-offentliga-utredningar/2026/06/sou-202638/" },
+    "se_aven": ["vardgaranti", "vantetidsprofil"],
+    "kategori": "rapport",
+    "granskad": false
+  },
+  {
+    "id": "fryst-data",
+    "term": "Fryst månadsdata",
+    "former": ["fryst månadsdata", "frysta tabell", "frysta tabellen", "fryst data"],
+    "kort": "Månadsvärden som låses när månaden rapporteras, så att de inte ändras när registreringar rättas i efterhand.",
+    "lang": "Datalagrets dagliga tabell ändras när beslut, genomföranden och avvikelser registreras sent. Den frysta tabellen sparar en ögonblicksbild per mätperiod, så att månadsrapporten går att återskapa och stämmer med det som rapporterades. Skillnaden mellan fryst och daglig data säger något om datakvaliteten.",
+    "se_aven": ["minsta-antal"],
+    "kategori": "metod",
+    "granskad": false
+  },
+  {
+    "id": "minsta-antal",
+    "term": "Minsta antal",
+    "former": ["regeln om minsta antal", "minsta antal"],
+    "kort": "Regeln att värden som bygger på färre än tio patienter inte visas, och inte heller värden som skulle göra det möjligt att räkna fram dem.",
+    "lang": "Regeln gäller lika på alla nivåer och för alla indelningar, som yrkeskategori och fas. Ett dolt värde kan ofta räknas fram ur regionens total, så då döljs också minst ett värde till. Dolda värden står som två punkter i tabellerna och som luckor i graferna. Socialstyrelsen använder samma gräns.",
+    "kalla": { "namn": "Förbered beställning, Socialstyrelsen", "url": "https://bestalladata.socialstyrelsen.se/standardrapport/forbered-bestallning/" },
+    "se_aven": ["aggregat-och-enheter", "fryst-data"],
+    "kategori": "metod",
+    "granskad": false
   }
 ]

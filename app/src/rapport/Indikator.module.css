@@ -47,6 +47,10 @@
     background: var(--farg-yta);
   }
 
+  .uppsattning {
+    margin-block-start: var(--rum-6);
+  }
+
   .fordjupning {
     margin-block-start: var(--rum-5);
   }

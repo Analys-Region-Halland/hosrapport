@@ -70,6 +70,12 @@ for (vyn in vyer) {
   }
 }
 
+# Kapitlet Tillgänglighet (kontrakt v2) byggs ur sin egen aggregatfil, inte ur
+# bearbetad-hos.rds. Det skriver sin sektionsfil och läggs i månadsvyn.
+source("R/teman/tillganglighet/bygg.R")
+manifest <- tg_exportera(out_dir, manifest)
+n_filer <- n_filer + 1L
+
 skriv_json(manifest, "index.json")
 
 cat(sprintf("JSON exporterad till %s: index.json + %d sektionsfiler\n", out_dir, n_filer))

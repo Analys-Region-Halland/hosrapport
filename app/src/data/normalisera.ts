@@ -8,7 +8,8 @@
 import { antalILoptext, kronor, period as periodText, plats, procentenheter, tal } from "../design/format";
 import { medExempelhierarki } from "./exempelhierarki";
 import { kapitelInfo } from "./kapitelinfo";
-import { valideraKontrakt } from "./kontrakt";
+import { kontraktVersion, valideraKontrakt } from "./kontrakt";
+import { normaliseraV2 } from "./normaliseraV2";
 import type { RaKpi, RaPunkt, RaSektion } from "./kontrakt";
 import { HALLAND_ID, RIKET_ID } from "./modell";
 import type {
@@ -292,6 +293,8 @@ export function reservkalla(kapitelId: string): Kalla | undefined {
 
 /** Dagens JSON för ett kapitel och en tidsupplösning som KapitelModell. */
 export function normalisera(raw: unknown, vy: VyId): KapitelModell {
+  // Kontrakt v2 (kapitlet Tillgänglighet) har en egen läsare
+  if (kontraktVersion(raw) === 2) return normaliseraV2(raw, vy);
   const fel = valideraKontrakt(raw);
   if (fel.length) throw new Error(`Ogiltig kapitelfil: ${fel.slice(0, 3).join("; ")}`);
   const s = raw as RaSektion;

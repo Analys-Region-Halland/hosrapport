@@ -60,7 +60,15 @@ function layout(spec: ChartSpec, storlek: { bredd: number; hojd: number }, t: Te
   const n = axel.perioder.length;
   const rad = radhojd(bredd);
   const smal = bredd < GEOMETRI.smal;
-  const serier = spec.serier.filter((s) => LINJEROLLER.has(s.roll) && s.platser?.some((p) => p !== null));
+  // Enheter med egen färg (2026-10-14, spec.allaFargade): utan fästa ritas alla
+  // som fästa, i sin egen färg med platsen i cirklarna; med fästa behåller de
+  // fästa sin egen färg och övriga blir tunna grå linjer, som regionerna.
+  const allaSomFasta = !!spec.allaFargade && !spec.serier.some((x) => x.roll === "markerad");
+  const serier = spec.serier
+    .map((x) => (x.fargIndex === undefined ? x : {
+      ...x, roll: allaSomFasta && x.roll === "kontext" ? ("markerad" as const) : x.roll, markeringIndex: x.fargIndex,
+    }))
+    .filter((x) => LINJEROLLER.has(x.roll) && x.platser?.some((p) => p !== null));
 
   // Perioder där någon region har plats; övriga står kvar på axeln men bryter inget
   const matt = new Set<number>();

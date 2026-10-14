@@ -77,6 +77,7 @@ export const FARG = {
     axeltext: hex(d.axeltext),
     anslutning: hex(d.anslutning),
     markering: d.markering.map(hex),
+    profil: d.profil.map(hex),
   },
   status: Object.fromEntries(
     (Object.keys(tema.farg.status) as StatusNyckel[]).map((k) => {

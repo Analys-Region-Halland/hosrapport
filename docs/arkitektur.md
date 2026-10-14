@@ -187,6 +187,8 @@ export interface KapitelModell {
 }
 ```
 
+**Tillägg 2026-10-14 (kapitlet Tillgänglighet):** `Niva` har `kommun`, `mottagning` och dimensionerna `yrkeskategori` och `fas` (`DIMENSIONER`: summerar till föräldern men går inte att borra i). `KpiModell` har `mal` (mållinje), `varianter` (samma mått med andra gränser; standardvarianten är indikatorn själv och saknar `kpi`) och `profil` (antal per väntetidsintervall per enhet). `KapitelModell` har `period` (kapitlets egen senaste period, vinner över vyns i uppdateringsrutan) och `syntetisk`. Filer med `kontrakt_version: 2` läses av `data/normaliseraV2.ts` (R: `R/teman/tillganglighet/bygg.R`). `VisningId` har `profil` (diagramtypen `staplad`) och `dimension` (små multiplar över dimensionens kategorier, inte borrbar). Se `docs/tillganglighet-kapitel.md`.
+
 `Kalla`, `KallaRef`, `Fakta` och `Paverkansfaktor` är R:s typer, kopierade hit så att ny kod inte importerar från `types.ts`.
 
 `normalisera(raw, vy)` läser kontrakt v1 (WP1 bantat; v2 väntar på WP8). Den härleder `enheter` ur `kontext_serier`, "0000" och `undernivaer`, `serier` ur samma fält, `format` ur `enhet` och `beskrivning` ("kr"), `riktning` ur `inverterad`/`utan_mal`, `jamforelse` ur `referens` och `huvudpunkter` med en regel i TS. Alla serier i en indikator ligger på samma periodrutnät med luckor som `null`. Regioner och riket har `parent_id: null`; underliggande enheter har sin överordnade enhet. För akutflödet lägger `data/exempelhierarki.ts` till en påhittad nivå: avdelningar under sjukhusen, och stationer under ambulansområdena Nord och Syd (som får nivån `ambulansomrade` i stället för `sjukhus`), med `n` och undertryckning under tio fall.

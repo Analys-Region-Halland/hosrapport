@@ -191,7 +191,7 @@ export function luckText(u: Underlag): string {
 }
 
 /** Sätter ihop meningar till 100–200 tecken: grunden först, sedan tillägg så länge de ryms. */
-function inom200(grund: string[], tillagg: string[]): string {
+export function inom200(grund: string[], tillagg: string[]): string {
   let t = grund.join(" ");
   if (t.length > 200) {
     // Bara första meningen, kortad vid ordgräns.
@@ -212,9 +212,9 @@ export function figurTitel(kpi: KpiModell, _kap?: KapitelModell, _ctx?: SpecKont
 
 /** Figurens undertitel: mått och enhet. Vad figuren visar, population, period. */
 export function figurUndertitel(kpi: KpiModell, kap: KapitelModell, ctx: SpecKontext, visning: VisningId): string {
-  const u = underlag(kpi, kap, ctx);
+  const u = medVisning(underlag(kpi, kap, ctx), visning);
   const v = giltigVisning(u, visning);
-  const matt = mattOchEnhet(kpi, u.vy, v === "enheter" && indexera(u));
+  const matt = mattOchEnhet(kpi, u.vy, (v === "enheter" || v === "dimension") && indexera(u));
   let andra: string;
   switch (v) {
     case "tid": {
@@ -235,6 +235,10 @@ export function figurUndertitel(kpi: KpiModell, kap: KapitelModell, ctx: SpecKon
       andra = `${versal(NIVA_ORD.region.bestamd)} rangordnade, ${antalILoptext(r.rader.length)} med värde, ${periodKort(r.period, u.vy)}`;
       break;
     }
+    case "profil":
+      andra = `${u.fokusNamnLang}, ${intervallFor(u, [u.fokusId], "kort")}`;
+      break;
+    case "dimension":
     case "enheter": {
       const n = panelEnheter(u).length;
       const summa = kpi.aggregering === "summa" ? ` i ${u.fokusNamnLang}` : "";
@@ -256,7 +260,7 @@ export function figurUndertitel(kpi: KpiModell, kap: KapitelModell, ctx: SpecKon
  * "{Typ} som visar {mått} för Halland {period}. Senaste värde {x}, {plats}. {Utveckling}."
  */
 export function textsammanfattning(kpi: KpiModell, kap: KapitelModell, ctx: SpecKontext, visning: VisningId): string {
-  const u = underlag(kpi, kap, ctx);
+  const u = medVisning(underlag(kpi, kap, ctx), visning);
   const f = kpi.format;
   const matt = forstaLiten(kpi.namn);
   const fokusP = punkter(u, u.fokusId);
@@ -278,7 +282,7 @@ export function textsammanfattning(kpi: KpiModell, kap: KapitelModell, ctx: Spec
       const typ = u.tidTyp === "stapel" ? "Stapeldiagram" : "Linjediagram";
       const platsText = u.tidTyp === "regioner" && s?.rank !== undefined && s.rank_av !== undefined ? `, ${plats(s.rank, s.rank_av)}` : "";
       const tillagg = [utveckling(fokusP, f, u.vy) ?? ""];
-      const refRitas = u.tidTyp === "regioner" || (u.tidTyp === "linje" && referensForEnheter(u));
+      const refRitas = u.tidTyp === "regioner" || (u.tidTyp === "linje" && referensForEnheter(u) && !u.kap.malIStalletForReferens);
       if (u.referensId && senaste && refRitas) {
         const ref = punkter(u, u.referensId)[i]?.varde;
         if (ref !== null && ref !== undefined) tillagg.push(`${u.tidTyp === "regioner" ? "Riket" : versal(u.kap.enheter.find((e) => e.id === u.referensId)?.namn ?? "Referensen")} ${lopande(ref, f)}.`);
@@ -301,8 +305,12 @@ export function textsammanfattning(kpi: KpiModell, kap: KapitelModell, ctx: Spec
         [r.referens ? `Riket ${lopande(r.referens.varde, f)}.` : "", basta && basta.enhetId !== u.fokusId ? `Först ${basta.namn} med ${lopande(basta.varde, f)}.` : ""],
       );
     }
+    case "profil":
+      return inom200([`Staplat stapeldiagram som visar ${matt} efter väntetid för ${u.fokusNamn}, ${intervallFor(u, [u.fokusId], "lopande")}.`], []);
+    case "dimension":
     case "enheter":
     case "enheterRang": {
+      // Dimensionen (yrkeskategori, fas) visas som små multiplar, precis som enheterna
       const rang = visning === "enheterRang";
       const r = rangordning(u, "enheterRang");
       const med = r.rader.filter((x) => x.varde !== null);
@@ -321,6 +329,14 @@ export function textsammanfattning(kpi: KpiModell, kap: KapitelModell, ctx: Spec
       );
     }
   }
+}
+
+/**
+ * Underlaget för en visning: i dimensionsfliken (yrkeskategori, fas) är
+ * dimensionens kategorier "barnen", så att texterna för små multiplar gäller.
+ */
+export function medVisning(und: Underlag, visning: VisningId): Underlag {
+  return visning === "dimension" && und.dimension.length >= 2 ? { ...und, barn: und.dimension } : und;
 }
 
 /** Sammanfattning för minidiagrammet i översiktstabellen. */

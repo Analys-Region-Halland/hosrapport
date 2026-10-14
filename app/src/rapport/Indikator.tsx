@@ -33,7 +33,9 @@ import { sattAktivtBlock } from "../nav/scroll";
 import { aktuellRoute, navigera } from "../nav/useRoute";
 import StatusMarkor from "../ui/StatusMarkor";
 import IndikatorFordjupning from "./IndikatorFordjupning";
+import Gransval from "./Gransval";
 import Kommentar from "./Kommentar";
+import Uppsattning from "./Uppsattning";
 import Textram from "./Textram";
 import { figurReserv, indikatorUppskattning } from "./hojder";
 import { brodsmula, bytFokus, giltigtLage, lageFranAdress, lageTillAdress, type NivaLage } from "./nedborrning";
@@ -54,9 +56,17 @@ export interface IndikatorProps {
 
 export const PROVENIENS = "AI-analys, genererad ur rapportens data.";
 
-export default function Indikator({ kpi, kapitel, nummer, vy, redigera = false, latFigur = true }: IndikatorProps): ReactNode {
+export default function Indikator({ kpi: indikator, kapitel, nummer, vy, redigera = false, latFigur = true }: IndikatorProps): ReactNode {
   const rubrikId = useId();
   const [redan] = useState(() => new Set<string>());
+  // Varianter (gränsen 30, 60 eller 90 dagar): den valda styr status, analys,
+  // figur och fördjupning. Blocket behåller indikatorns id, så att adress,
+  // läsposition och kommentarer gäller indikatorn oavsett gräns.
+  const [gransId, setGransId] = useState(() => indikator.varianter?.standard ?? "");
+  const kpi = useMemo(() => {
+    const val = indikator.varianter?.val.find((v) => v.id === gransId);
+    return val?.kpi ? { ...val.kpi, id: indikator.id } : indikator;
+  }, [indikator, gransId]);
   const analys = kpi.analystext.trim();
   const om = { sida: "kapitel" as const, id: kapitel.id, vy, i: KAPITELBLOCK.om, ...(redigera ? { red: true } : {}) };
   // Uppskattad höjd för content-visibility innan blocket ritats första gången
@@ -83,6 +93,10 @@ export default function Indikator({ kpi, kapitel, nummer, vy, redigera = false, 
         )}
       </div>
 
+      {indikator.varianter && (
+        <Gransval varianter={indikator.varianter} aktiv={gransId} onByt={setGransId} />
+      )}
+
       {analys && (
         <div className={s.analys}>
           <Textram ikon="ai" etikett="AI-analys" lank={{ till: om, text: "Så skapas texten" }} data={{ "data-proveniens": "" }}>
@@ -96,6 +110,12 @@ export default function Indikator({ kpi, kapitel, nummer, vy, redigera = false, 
           <IndikatorFigur kpi={kpi} kapitel={kapitel} vy={vy} />
         </LatMontering>
       </div>
+
+      {kpi.uppsattning && (
+        <div className={s.uppsattning}>
+          <Uppsattning data={kpi.uppsattning} />
+        </div>
+      )}
 
       <div className={s.fordjupning}>
         <IndikatorFordjupning kpi={kpi} kapitel={kapitel} vy={vy} redan={redan} />
@@ -145,6 +165,8 @@ export function IndikatorFigur({ kpi, kapitel, vy, start }: IndikatorFigurProps)
 
   const [fasta, setFasta] = useState<string[]>([]);
   const [dagar, setDagar] = useState(false);
+  // Värdeaxeln från noll (interna kapitel): läsarens val, gäller alla flikar och gränser
+  const [nollSkala, setNollSkala] = useState(false);
   const harDagar = (kpi.serier[lage.fokus]?.dagar?.length ?? 0) > 0;
   const pa = harDagar && dagar;
 
@@ -154,7 +176,7 @@ export function IndikatorFigur({ kpi, kapitel, vy, start }: IndikatorFigurProps)
   // Specen byggs om bara när nivå, visning, dag eller fästa serier ändras; hovring
   // ändrar ingenting här, så de statiska lagren i diagrammet står still.
   const fokus = lage.fokus === kpi.fokus ? undefined : lage.fokus;
-  const ctx: SpecKontext = useMemo(() => ({ vy, fokus, fasta, dagar: pa }), [vy, fokus, fasta, pa]);
+  const ctx: SpecKontext = useMemo(() => ({ vy, fokus, fasta, dagar: pa, ...(nollSkala ? { nollSkala } : {}) }), [vy, fokus, fasta, pa, nollSkala]);
   const spec = useMemo(() => kpiTillSpec(kpi, kapitel, ctx, lage.visning), [kpi, kapitel, ctx, lage.visning]);
 
   // Läget i registret (för "Kopiera länk" och läspositionen), bara i rapportens ram
@@ -204,6 +226,7 @@ export function IndikatorFigur({ kpi, kapitel, vy, start }: IndikatorFigurProps)
       fasta={fasta}
       onFasta={setFasta}
       dagFlik={dagFlik}
+      {...(kapitel.malIStalletForReferens ? { skala: { noll: nollSkala, onByt: setNollSkala } } : {})}
     />
   );
 }

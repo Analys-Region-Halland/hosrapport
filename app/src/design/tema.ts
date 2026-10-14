@@ -23,8 +23,16 @@ const diagramFarg = {
   nollinje: "#1A1A1A",
   axeltext: "#1A1A1A",
   anslutning: "#8E8E89",
-  // Fästa serier i denna ordning, högst fyra (stilguiden 2.2)
-  markering: ["#004990", "#B35900", "#433C9D", "#895B42"],
+  // Fästa serier i denna ordning, högst fyra (stilguiden 2.2). Färgerna 5–9 används bara
+  // när alla enheter i en rangordning över tid får egen färg (interna kapitel, 2026-10-14).
+  // Alla klarar 4,5:1 mot vit yta; inga gröna (fokus) eller röda (status).
+  markering: ["#004990", "#B35900", "#433C9D", "#895B42", "#00708C", "#8B2F7C", "#5F6A0A", "#3E5A7A", "#9A6200"],
+  // Väntetidsprofilen (staplad stapel): 0–30, 31–60 och 61–90 dagar i fokusgrönt från
+  // mörkt till ljust, över gränsen i orange. Alla klarar 3:1 mot vit yta; segmenten
+  // skiljs åt med en vit fog (diagram.staplad.fog).
+  profil: ["#00664D", "#2B8467", "#5A9F86", "#B35900"],
+  // Etiketterna vid segmenten: samma färger, utom det ljusa segmentet som får text2 (4,5:1)
+  profilText: ["#00664D", "#2B8467", "#2F3431", "#B35900"],
 } as const;
 
 const status = {
@@ -151,6 +159,8 @@ export const tema = {
       forvantat: { farg: diagramFarg.forvantat, bredd: 0, streck: null, punktradie: 0, intervall: 0.8, markor: 7 },
       grans: { farg: diagramFarg.grans, bredd: 0.8, streck: null, punktradie: 0 },
       mal: { farg: black, bredd: 1, streck: "2 2", punktradie: 0 },
+      // Segment i väntetidsprofilen: ytor, färgen per segment ur farg.diagram.profil
+      segment: { farg: diagramFarg.profil[0], bredd: 0, streck: null, punktradie: 0 },
     },
     // Markörer utanför förväntat intervall (6.4): triangel = gul, romb = röd (95 %)
     avvikelse: { utanfor: status.gul.markor, langtUtanfor: status.rod.markor, intervallLangt: 0.95 },
@@ -168,6 +178,12 @@ export const tema = {
     // Stapel över tid (6.6): stapelbredd = breddPerMellanrum × mellanrum. Stapeln under
     // pekaren mörkas med farg.black i opaciteten morkning (6.8).
     stapel: { breddPerMellanrum: 2, morkning: 0.3 },
+    // Staplad stapel (väntetidsprofilen): vit fog mellan segmenten och en svart ram
+    // runt stapeln under pekaren (ingen nedtoning av övriga, stilguiden bilagan).
+    staplad: { fog: 1.5, ram: 1.5 },
+    // Fältet mellan linjen och mållinjen (interna kapitel, 2026-10-14): svagt grönt
+    // där linjen är på rätt sida om målet, svagt rött där den är på fel sida
+    malfalt: { over: "#DCEEE3", under: "#F6DCD7", opacitet: 0.55 },
     // Axlar och rutnät (6.3). xAxel.hojd = raden under plotytan (axelstreck och etiketter),
     // xAxel.etikettBaslinje = etikettens baslinje under plotytans underkant.
     rutnat: { bredd: 0.8, streck: "4 4", linjerDesktop: { min: 4, max: 6 }, linjerMobil: { min: 3, max: 4 } },

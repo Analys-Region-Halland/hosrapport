@@ -16,7 +16,7 @@ const filer = readdirSync(DATA).filter((f) => f.endsWith(".json") && f !== "inde
 const vyAv = (fil: string) => fil.split("-")[0] as VyId;
 const kapitel = filer.map((f) => ({ fil: f, vy: vyAv(f), kap: normalisera(JSON.parse(readFileSync(DATA + f, "utf8")), vyAv(f)) }));
 const ALLA_VISNINGAR: VisningId[] = ["tid", "rang", "enheter", "enheterRang"];
-const ROLLER = new Set(["fokus", "referens", "kontext", "markerad", "forvantat", "grans", "mal"]);
+const ROLLER = new Set(["fokus", "referens", "kontext", "markerad", "forvantat", "grans", "mal", "segment"]);
 const NBSP = String.fromCharCode(0xa0);
 
 const hitta = (fil: string, id: string): { kap: KapitelModell; kpi: KpiModell; vy: VyId } => {
@@ -31,8 +31,9 @@ function kontrollera(spec: ChartSpec, kpi: KpiModell, namn: string) {
   expect(specTextfel(spec), namn).toEqual([]);
   expect(Object.keys(spec), namn).not.toContain("legend");
   for (const s of spec.serier) expect(ROLLER.has(s.roll), `${namn}: ${s.roll}`).toBe(true);
-  // Fokus finns alltid, utom när underliggande enheter rangordnas (aggregatet är då referens).
-  if (!spec.id.includes(":enheterRang")) expect(spec.serier.filter((s) => s.roll === "fokus").length, namn).toBeGreaterThan(0);
+  // Fokus finns alltid, utom när underliggande enheter rangordnas (aggregatet är då referens)
+  // och i väntetidsprofilen (segmenten är serierna).
+  if (!spec.id.includes(":enheterRang") && spec.typ !== "staplad") expect(spec.serier.filter((s) => s.roll === "fokus").length, namn).toBeGreaterThan(0);
   // Inga zoner: förväntat intervall bara när datan har det, och då ett band.
   const band = spec.serier.filter((s) => s.roll === "forvantat");
   expect(band.length, namn).toBeLessThanOrEqual(1);
@@ -50,7 +51,8 @@ function kontrollera(spec: ChartSpec, kpi: KpiModell, namn: string) {
   for (const r of spec.tabell.rader) expect(r.length, namn).toBe(spec.tabell.kolumner.length);
   if (spec.tabell.fokusRad !== undefined) expect(spec.tabell.rader[spec.tabell.fokusRad]).toBeDefined();
   // Bumpdiagrammets tabell har platser i cellerna, och det säger tabellrubriken
-  if (spec.typ === "bump") expect(spec.tabell.caption, namn).toBe(`${spec.titel}: plats bland regionerna per år`);
+  // (regionerna per år, eller enheterna per månad i interna kapitel)
+  if (spec.typ === "bump") expect(spec.tabell.caption.startsWith(`${spec.titel}: plats bland `), namn).toBe(true);
   else if (spec.typ !== "minidiagram") expect(spec.tabell.caption, namn).toBe(spec.titel);
   // Titeln är indikatorns namn i alla visningar (stilguiden 6.2, 2026-10-08).
   if (spec.typ !== "minidiagram") expect(spec.titel, namn).toBe(kpi.namn);

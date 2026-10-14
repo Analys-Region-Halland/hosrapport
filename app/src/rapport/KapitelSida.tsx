@@ -65,7 +65,7 @@ export default function KapitelSida({
   return (
     <article className={s.kapitel} data-kapitelsida={kapitel.id}>
       <Masthead logotyp kicker={kapitelKicker(kapitel)} titel={kapitel.namn} dek={kapitelDek(kapitel)}
-        uppdatering={<Uppdatering falt={uppdateringsFalt(manifestPost)} />}>
+        uppdatering={<Uppdatering falt={uppdateringsFalt(manifestPost, false, undefined, kapitel.period)} />}>
         {onVy && <TidsupplosningVal vyer={vyer} aktiv={vy} onByt={onVy} />}
       </Masthead>
 

@@ -40,9 +40,9 @@
 
 import type { Niva, Not, Punkt, Status, TalFormat, VyId } from "../data/modell";
 
-export type DiagramTyp = "linje" | "rangordning" | "stapel" | "smaMultiplar" | "minidiagram" | "bump";
-export type SerieRoll = "fokus" | "referens" | "kontext" | "markerad" | "forvantat" | "grans" | "mal";
-export type VisningId = "tid" | "rang" | "enheter" | "enheterRang";
+export type DiagramTyp = "linje" | "rangordning" | "stapel" | "smaMultiplar" | "minidiagram" | "bump" | "staplad";
+export type SerieRoll = "fokus" | "referens" | "kontext" | "markerad" | "forvantat" | "grans" | "mal" | "segment";
+export type VisningId = "tid" | "rang" | "enheter" | "enheterRang" | "profil" | "dimension";
 
 export interface SpecSerie {
   id: string; namn: string; roll: SerieRoll;
@@ -53,6 +53,8 @@ export interface SpecSerie {
   interaktiv?: boolean;                        // får lyftas och fästas
   plats?: number;                              // rangordning: radens plats (lika värden får samma plats)
   platser?: (number | null)[];                 // linje med regioner: plats per punkt, null utan värde
+  segmentIndex?: number;                       // staplad: segmentets plats nedifrån, färg ur diagram.profil
+  fargIndex?: number;                          // egen färg ur diagram.markering, oberoende av fästordningen (enheternas bumpdiagram)
 }
 
 export interface Axel {
@@ -79,6 +81,9 @@ export interface ChartSpec {
   sammanfattning: string;                      // aria-label, 100–200 tecken
   tabell: { caption: string; kolumner: string[]; rader: (string | number | null)[][]; fokusRad?: number };
   hojdklass: "standard" | "rangordning" | "kompakt" | "minidiagram" | "bump";
+  staplad?: { summa: (number | null)[]; undertryckt: boolean[] };   // staplad: total per period och dolda perioder
+  malBand?: "hog" | "lag";                     // linje och små multiplar: fält mot mållinjen; riktningen säger vilken sida som är grön
+  allaFargade?: boolean;                     // bump: utan fästa visas alla serier i sin egen färg (fargIndex); hovring tonar ned övriga
   platsAv?: number[];                          // nämnaren i "plats r av n" per period (rangordning: en period)
   period?: { iso: string; vy: VyId; text: string };   // rangordningens period; text som i undertiteln ("2025", "mar 2026")
   borrbar?: boolean;                           // enheterna (paneler, rader) ligger under fokus och kan bli fokus (WP10)
@@ -90,4 +95,5 @@ export interface SpecKontext {
   fasta?: string[];         // fästa enheter
   dagar?: boolean;          // dagsdata i stället för perioddata
   fristaende?: boolean;     // ger kicker
+  nollSkala?: boolean;      // värdeaxeln börjar på noll (läsarens val i interna kapitel)
 }

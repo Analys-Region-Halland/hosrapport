@@ -19,8 +19,9 @@ export function vaxlaFast(fasta: string[], id: string, max = MAX): string[] {
 
 /** Index i farg.diagram.markering: seriens eget markeringIndex om spec har det, annars plats i `fasta`. */
 export function markeringsIndex(spec: ChartSpec, fasta: string[], id: string): number {
-  const serie = spec.serier.find((s) => (s.enhetId ?? s.id) === id && s.markeringIndex !== undefined);
-  const i = serie?.markeringIndex ?? fasta.indexOf(id);
+  // En serie med egen färg (fargIndex, enheternas bumpdiagram) behåller den även som fäst
+  const serie = spec.serier.find((s) => (s.enhetId ?? s.id) === id && (s.fargIndex !== undefined || s.markeringIndex !== undefined));
+  const i = serie?.fargIndex ?? serie?.markeringIndex ?? fasta.indexOf(id);
   const antal = tema.farg.diagram.markering.length;
   return ((i % antal) + antal) % antal;
 }

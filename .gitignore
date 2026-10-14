@@ -8,6 +8,9 @@
 data/*.rds
 data/raw/
 data/excel/
+# Kapitlet Tillgänglighet: riktiga månadsuttag checkas aldrig in, bara den syntetiska filen
+data/tillganglighet/*
+!data/tillganglighet/aggregat-syntetisk.csv
 
 # Quarto
 _book/

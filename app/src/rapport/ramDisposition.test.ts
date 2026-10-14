@@ -83,8 +83,9 @@ describe("kapitellistan ur manifestet", () => {
   it("kapitlen i årsvyns ordning med sina vyer", () => {
     expect(index.kapitel.map((k) => k.id)).toEqual([
       "skr-syn-pa-varden", "skr-tillganglighet", "skr-saker-vard", "skr-kunskapsbaserad",
-      "skr-sjukdomsforekomst", "skr-kostnader", "akutflode",
+      "skr-sjukdomsforekomst", "skr-kostnader", "akutflode", "tillganglighet",
     ]);
+    expect(index.kapitel.find((k) => k.id === "tillganglighet")?.vyer).toEqual(["manad"]);
     expect(index.kapitel.find((k) => k.id === "akutflode")?.vyer).toEqual(["dag", "vecka", "manad", "kvartal", "ar"]);
     expect(index.kapitel.find((k) => k.id === "skr-kostnader")?.vyer).toEqual(["ar"]);
     expect(index.period.ar).toBe("2025");

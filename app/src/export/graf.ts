@@ -61,7 +61,7 @@ export interface GrafSerie {
 }
 
 export interface GrafDiagram {
-  typ: "linje" | "stapel" | "liggande";
+  typ: "linje" | "stapel" | "liggande" | "staplad";
   ruta: Ruta;
   /** Inre plotytan som andelar av ramen (PowerPoints manualLayout, inner). */
   plot: { x: number; y: number; w: number; h: number };
@@ -125,6 +125,7 @@ export const ATERGIVNING: Record<DiagramTyp, string> = {
   smaMultiplar: "Ett linjediagram per enhet, högst sex per bild, med delad skala och referensen streckad i varje panel.",
   minidiagram: "Fokuslinjen utan axlar.",
   bump: "Linjediagram över värdena för fokus och fästa regioner (utan riket); placeringen år för år (bumpdiagrammet) finns bara i webbrapporten.",
+  staplad: "Staplad stående stapel från noll, ett segment per väntetidsintervall i profilens färger; segmentens namn står i noten.",
 };
 
 /** Högst så här många paneler per bild (små multiplar). */
@@ -450,6 +451,40 @@ function stapelPlan(spec: ChartSpec, ruta: Ruta): GrafPlan {
   return plan;
 }
 
+/** Väntetidsprofilen: staplad stapel, ett segment per väntetidsintervall (charts/typer/staplad.tsx). */
+function stapladPlan(spec: ChartSpec, ruta: Ruta): GrafPlan {
+  const plan = tomPlan(spec);
+  const axel = tidsaxel(spec);
+  const perioder = axel.perioder;
+  const antal = perioder.length;
+  const fmt = spec.y.format;
+  const segment = spec.serier.filter((s) => s.roll === "segment").sort((s1, s2) => (s1.segmentIndex ?? 0) - (s2.segmentIndex ?? 0));
+  const varden = segment.map((s) => vardenPa(perioder, s.punkter));
+  const summor = perioder.map((_, i) => (varden.every((rad) => rad[i] !== null) ? varden.reduce((acc, rad) => acc + (rad[i] as number), 0) : 0));
+  const ticks = vardeTicks(0, Math.max(1, ...summor), false, true);
+  const min = ticks.ticks[0], max = ticks.ticks[ticks.ticks.length - 1];
+  const bredd = ruta.b * PX_PER_TUM, hojd = ruta.h * PX_PER_TUM;
+  const x = tickBredd(ticks.ticks, fmt, ticks.decimaler) + GEOMETRI.yKolumnLuft;
+  const y = GEOMETRI.marginalTopp;
+  const b = bredd - x - GEOMETRI.hogerMin;
+  const h = hojd - GEOMETRI.marginalTopp - GEOMETRI.axelrad;
+  const yta: Yta = { bredd, hojd, x, y, b, h, min, max };
+  const kategorier = perioder.map((p) => period(p, axel.vy, "axel"));
+  const farger = segment.map((s, k) => FARG.diagram.profil[Math.min(s.segmentIndex ?? k, FARG.diagram.profil.length - 1)]);
+  plan.diagram.push(diagramDel("staplad", ruta, yta, {
+    kategorier,
+    serier: segment.map((s, k) => ({ namn: s.namn, varden: varden[k], farg: farger[k], bredd: 0, streck: "solid" as const })),
+    stapelFarger: farger,
+    stapelMellanrum: Math.round(100/D.stapel.breddPerMellanrum),
+    varde: { min, max, steg: ticks.steg, format: formatkod(fmt, ticks.decimaler), visa: true, rutnat: true },
+    kategoriaxel: { visa: true, var: etikettSteg(kategorier, yta.b/Math.max(1, antal)), linje: FARG.diagram.nollinje, streck: false },
+    alt: spec.sammanfattning,
+    namn: spec.titel,
+  }));
+  plan.noter.push(`Segmenten nedifrån: ${segment.map((s) => s.namn.toLocaleLowerCase("sv")).join(", ")}.`);
+  return plan;
+}
+
 // ════════════════════════════════════════════════════════════
 //  Rangordning: liggande stapel
 // ════════════════════════════════════════════════════════════
@@ -617,6 +652,7 @@ export function grafPlan(spec: ChartSpec, ruta: Ruta, sida = 0): GrafPlan {
       return plan;
     }
     case "smaMultiplar": return panelPlan(spec, ruta, sida);
+    case "staplad": return stapladPlan(spec, ruta);
     case "minidiagram": {
       const plan = tomPlan(spec);
       linjePlan(spec, ruta, { axlar: false, etiketter: false, namn: spec.titel }, plan);
@@ -689,6 +725,17 @@ function ritaDiagram(slide: PptxGenJS.Slide, d: GrafDiagram): void {
     // Kombinerade diagram tar inställningarna som andra argument (pptxgenjs läser `data || opt`)
     const opts: PptxGenJS.IChartOpts = { ...gemensamt, lineDataSymbol: "none", lineDataSymbolLineColor: d.serier[0]?.farg ?? FARG.diagram.fokus };
     slide.addChart(typer, opts as unknown as never[]);
+    return;
+  }
+
+  if (d.typ === "staplad") {
+    slide.addChart("bar", d.serier.map((serie) => ({ name: serie.namn, labels: d.kategorier, values: serie.varden as number[] })), {
+      ...gemensamt,
+      barDir: "col",
+      barGrouping: "stacked",
+      chartColors: d.serier.map((serie) => serie.farg),
+      barGapWidthPct: d.stapelMellanrum ?? 50,
+    });
     return;
   }
 

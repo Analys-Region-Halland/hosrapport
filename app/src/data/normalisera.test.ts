@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { kontraktVersion, valideraKontrakt } from "./kontrakt";
+import { kontraktVersion, valideraKontrakt, valideraKontraktV2 } from "./kontrakt";
 import type { RaManifest } from "./kontrakt";
 import { HALLAND_ID, RIKET_ID } from "./modell";
 import type { KapitelModell, Punkt, VyId } from "./modell";
@@ -30,9 +30,9 @@ function allaTal(v: unknown, ut: number[] = []): number[] {
 }
 
 describe("datafilerna", () => {
-  it("manifestet och de elva kapitelfilerna är tolv filer som hänger ihop", () => {
+  it("manifestet och de tolv kapitelfilerna är tretton filer som hänger ihop", () => {
     const filer = readdirSync(DATA).filter((f) => f.endsWith(".json"));
-    expect(filer).toHaveLength(12);
+    expect(filer).toHaveLength(13);
     const manifest = las("index.json") as RaManifest;
     expect(kontraktVersion(manifest)).toBe(1);
     const listade = Object.entries(manifest)
@@ -47,7 +47,8 @@ describe.each(kapitelfiler)("normalisera %s", (fil) => {
   const vy = vyAv(fil);
 
   it("filen följer kontraktet", () => {
-    expect(valideraKontrakt(las(fil))).toEqual([]);
+    const raw = las(fil);
+    expect(kontraktVersion(raw) === 2 ? valideraKontraktV2(raw) : valideraKontrakt(raw)).toEqual([]);
   });
 
   it("inga NaN eller oändliga tal", () => {

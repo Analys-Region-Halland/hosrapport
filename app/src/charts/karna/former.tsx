@@ -9,6 +9,23 @@ import type { Etikett, Form, Lager, Scen } from "../register";
 import { GEOMETRI } from "./geometri";
 import { HALO, kopplingD, LAGERORDNING, markorD, rensaId, skarp, textAttr } from "./ritstil";
 
+type FaltForm = Extract<Form, { typ: "falt" }>;
+
+/** Fältet mot målet: ytan klippt till sidan ovanför eller under mållinjen. */
+function KlippYta({ form }: { form: FaltForm }): ReactNode {
+  const id = `falt-${rensaId(useId())}`;
+  return (
+    <g data-serie={form.serieId} data-falt="">
+      <defs>
+        <clipPath id={id}>
+          <rect x={-100000} y={form.klipp.fran} width={200000} height={Math.max(0, form.klipp.till - form.klipp.fran)} />
+        </clipPath>
+      </defs>
+      <path d={form.bana} fill={form.farg} fillOpacity={tema.diagram.malfalt.opacitet} stroke="none" clipPath={`url(#${id})`} />
+    </g>
+  );
+}
+
 /** En ritform som SVG-element. */
 export function RitaForm({ f }: { f: Form }): ReactNode {
   switch (f.typ) {
@@ -17,6 +34,8 @@ export function RitaForm({ f }: { f: Form }): ReactNode {
         <path d={f.d} fill="none" stroke={f.farg} strokeWidth={f.bredd}
           strokeDasharray={f.streck ?? undefined} strokeLinejoin="round" data-serie={f.serieId} />
       );
+    case "falt":
+      return <KlippYta form={f} />;
     case "yta":
       return <path d={f.d} fill={f.farg} stroke="none" data-serie={f.serieId} />;
     case "punkt":

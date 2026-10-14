@@ -29,6 +29,7 @@ import { stapel } from "./typer/stapel";
 import { smaMultiplar } from "./typer/smaMultiplar";
 import { minidiagram } from "./typer/minidiagram";
 import { bump } from "./typer/bump";
+import { staplad } from "./typer/staplad";
 
 /**
  * Ritordning: axel (seriebrott), zon, band, kontext, mål, referens, markerad,
@@ -44,6 +45,9 @@ export type LagerId = "axel" | "zon" | "band" | "kontext" | "mal" | "referens" |
 export type Form =
   | { typ: "linje"; serieId: string; d: string; farg: string; bredd: number; streck: string | null }
   | { typ: "yta"; serieId: string; d: string; farg: string }
+  // Fält mot målet (interna kapitel, 2026-10-14): en yta mellan linjen och mållinjen,
+  // klippt lodrätt till sidan ovanför eller under målet (grön respektive röd)
+  | { typ: "falt"; serieId: string; bana: string; farg: string; klipp: { fran: number; till: number } }
   // kant: vit ring runt punkten (punkter per period); puls: slutpunkten pulserar
   | { typ: "punkt"; serieId: string; x: number; y: number; r: number; farg: string; kant?: number; puls?: boolean }
   | { typ: "markor"; serieId: string; form: "upp" | "ned" | "romb"; x: number; y: number; storlek: number; farg: string }
@@ -137,4 +141,5 @@ export const RENDERARE: Record<DiagramTyp, Renderare> = {
   smaMultiplar,
   minidiagram,
   bump,
+  staplad,
 };

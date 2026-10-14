@@ -19,6 +19,7 @@ import { hogermarginal, placeraEtiketter, type EtikettUnderlag } from "../karna/
 import { arFastbar } from "../karna/fasta";
 import { GEOMETRI } from "../karna/geometri";
 import { tidsinteraktion } from "../karna/interaktion";
+import { malFalt } from "../karna/malfalt";
 import { textbredd } from "../karna/matt";
 import { RitaTid } from "../karna/Overlagg";
 import { skarp } from "../karna/ritstil";
@@ -194,6 +195,15 @@ function layout(spec: ChartSpec, storlek: { bredd: number; hojd: number }, t: Te
   // En punkt per period när perioderna står glest nog (stilguiden 6.4, 2026-10-08)
   const periodPunkter = n > 1 && plot.b / (n - 1) >= t.diagram.punkter.minstaAvstand;
   const kant = t.diagram.punkter.kant;
+
+  // Fältet mot målet (interna kapitel, 2026-10-14): grönt där fokus är på rätt
+  // sida om målet, rött där den är på fel sida (karna/malfalt.ts)
+  const malSerie = spec.serier.find((s) => s.roll === "mal");
+  const fokusVarden = fokus ? varden.get(fokus.id) : undefined;
+  if (spec.malBand && malSerie?.varde !== undefined && fokus && fokusVarden) {
+    const ytan = { topp: plot.y - GEOMETRI.klippMarginal, botten: plot.y + plot.h + GEOMETRI.klippMarginal };
+    for (const form of malFalt(fokus.id, fokusVarden, x, y, malSerie.varde, ytan, t, spec.malBand === "lag")) lagg("band", form, fokus.id);
+  }
 
   for (const s of spec.serier) {
     const v = varden.get(s.id);

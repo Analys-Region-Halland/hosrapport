@@ -1,0 +1,75 @@
+/* Uppsattning: listan i rutan "Datalagret och redovisningen". Gränssnittstext
+   (sans 15 px) i stället för brödtext, eftersom rutan är metod och inte analys.
+   Hög kontrast: etiketterna i 650 svart, texten svart. */
+@layer komponent {
+  .lista {
+    display: grid;
+    grid-template-columns: 9.5rem minmax(0, 1fr);
+    column-gap: var(--rum-4);
+    row-gap: var(--rum-3);
+    margin: var(--rum-2) 0 0;
+    font-family: var(--typ-granssnitt-familj);
+    font-size: var(--typ-granssnitt-storlek);
+    line-height: var(--typ-granssnitt-radhojd);
+    color: var(--farg-black);
+  }
+  .lista dt {
+    font-weight: 650;
+  }
+  .lista dd {
+    margin: 0;
+  }
+  .lista dd p {
+    margin: 0;
+  }
+  .lista dd p + p {
+    margin-block-start: var(--rum-2);
+  }
+
+  .beslut {
+    margin: 0;
+    padding-inline-start: 1.4em;
+    list-style: decimal;
+  }
+  .beslut li + li {
+    margin-block-start: var(--rum-1);
+  }
+  .beslut li::marker {
+    color: var(--farg-fokus);
+    font-weight: 650;
+  }
+
+  .matt summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--farg-fokus);
+  }
+  .matt summary:focus-visible {
+    outline: var(--komponent-fokusring-bredd) solid var(--farg-fokusring);
+    outline-offset: 2px;
+  }
+  .matt ul {
+    margin: var(--rum-2) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .matt li + li {
+    margin-block-start: 2px;
+  }
+  .id {
+    display: inline-block;
+    min-inline-size: 3.2em;
+    font-weight: 650;
+    font-variant-numeric: var(--typ-siffror);
+  }
+
+  @media (max-width: 639px) {
+    .lista {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: var(--rum-1);
+    }
+    .lista dd + dt {
+      margin-block-start: var(--rum-3);
+    }
+  }
+}

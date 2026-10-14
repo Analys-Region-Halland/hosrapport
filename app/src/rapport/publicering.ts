@@ -29,13 +29,21 @@ export function useManifestVy(vy: VyId): RaManifestVy | undefined {
  * gäller och när nästa uppdatering väntas. På startsidan (`start`) gäller
  * periodfälten årsdatan, som de flesta kapitlen bygger på.
  */
-export function uppdateringsFalt(post: RaManifestVy | undefined, start = false, byggdatum: string = __BUILD_DATE__): UppdateringsFalt[] {
+export function uppdateringsFalt(
+  post: RaManifestVy | undefined, start = false, byggdatum: string = __BUILD_DATE__,
+  kapitelPeriod?: { text: string; nasta?: string },
+): UppdateringsFalt[] {
   if (!post) return [];
   const falt: UppdateringsFalt[] = [{ etikett: start ? "Senast uppdaterad" : "Uppdaterad", varde: datum(byggdatum) }];
-  if (post.period) falt.push({ etikett: start ? "Senaste årsdata" : "Senaste data", varde: post.period });
-  if (post.nasta_period?.datum) falt.push({ etikett: "Nästa uppdatering", varde: datum(post.nasta_period.datum) });
+  // Ett kapitel med egen period (kontrakt v2) visar sin egen, inte vyns
+  const period = kapitelPeriod ? versalStart(kapitelPeriod.text) : post.period;
+  const nasta = kapitelPeriod?.nasta ?? post.nasta_period?.datum;
+  if (period) falt.push({ etikett: start ? "Senaste årsdata" : "Senaste data", varde: period });
+  if (nasta) falt.push({ etikett: "Nästa uppdatering", varde: datum(nasta) });
   return falt;
 }
+
+const versalStart = (text: string) => text.charAt(0).toLocaleUpperCase("sv") + text.slice(1);
 
 /** Manifestets datum (ISO) för en vy, eller `givet` när föräldern redan vet det. */
 export function usePubliceringsdatum(vy: VyId, givet?: string): string | undefined {

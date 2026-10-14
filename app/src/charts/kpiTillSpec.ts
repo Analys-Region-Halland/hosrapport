@@ -12,14 +12,14 @@
 // Inga legender och inga zoner: varje serie som ska ha namn står i `etiketter`.
 
 import type { Enhet, KapitelModell, KpiModell, Niva, Not, Punkt, TalFormat } from "../data/modell";
-import { platser, sistaMedVarde } from "../data/normalisera";
+import { forstaLiten, platser, sistaMedVarde } from "../data/normalisera";
 import { DASH, UNDERTRYCKT, antalILoptext, tal } from "../design/format";
 import type { ChartSpec, SpecKontext, SpecSerie, VisningId } from "./spec";
 import {
-  antalMeningar, figurTitel, figurUndertitel, luckText, mattOchEnhet, mattPeriod, miniSammanfattning, periodKort, textsammanfattning, versal,
+  antalMeningar, figurTitel, figurUndertitel, inom200, luckText, mattOchEnhet, mattPeriod, miniSammanfattning, periodKort, textsammanfattning, versal,
 } from "./text";
 import {
-  NIVA_ORD, STATUS_ORD, barnNiva, enhet, giltigVisning, indexera, kortNamn, panelEnheter, punkter, rangordning,
+  NIVA_ORD, PERIODORD, STATUS_ORD, barnNiva, dimensionNiva, enhet, giltigVisning, indexera, kortNamn, panelEnheter, punkter, rangordning,
   referensForEnheter, somIndex, tillgangliga, underlag,
 } from "./underlag";
 import type { Underlag } from "./underlag";
@@ -38,10 +38,13 @@ export function visningar(kpi: KpiModell, kap: KapitelModell, ctx: SpecKontext):
   const niva = NIVA_ORD[barnNiva(u)];
   const etikett: Record<VisningId, string> = {
     // Med regioner är fliken "Över tid"; med enheter är den nivåfliken "Region Halland" (6.7).
-    tid: u.regioner.length || !finns.includes("enheter") ? "Över tid" : u.fokusNamnLang,
-    rang: "Rangordning",
+    // Med väntetidsprofil är fliken också "Över tid", eftersom profilen är en vy och inte en nivå.
+    tid: u.regioner.length || !finns.includes("enheter") || finns.includes("profil") ? "Över tid" : u.fokusNamnLang,
+    rang: u.regioner.length ? "Rangordning" : `Bland ${NIVA_ORD[u.fokus.niva].bestamd}`,
     enheter: `Per ${niva.en}`,
     enheterRang: `${versal(niva.bestamd)} rangordnade`,
+    profil: "Väntetidsprofil",
+    dimension: `Per ${NIVA_ORD[dimensionNiva(u)].en}`,
   };
   return finns.map((id) => ({ id, etikett: etikett[id] }));
 }
@@ -281,7 +284,7 @@ function stapelEllerLinje(u: Underlag): ChartSpec {
   const stapel = u.tidTyp === "stapel";
   const p = punkter(u, u.fokusId);
   const fasta = stapel ? [] : fastaBland(u, u.syskon.map((e) => e.id));
-  const ref = !stapel && u.referensId && referensForEnheter(u) ? u.referensId : undefined;
+  const ref = !stapel && u.referensId && referensForEnheter(u) && !u.kap.malIStalletForReferens ? u.referensId : undefined;
   const serier: SpecSerie[] = [
     ...(ref ? [{ id: ref, namn: enhet(u.kap, ref).namn, roll: "referens" as const, enhetId: ref, punkter: punkter(u, ref), interaktiv: false }] : []),
     ...fasta.map((id, i): SpecSerie => ({ id, namn: kortNamn(enhet(u.kap, id)), roll: "markerad", enhetId: id, markeringIndex: i, punkter: punkter(u, id), interaktiv: true })),
@@ -292,6 +295,11 @@ function stapelEllerLinje(u: Underlag): ChartSpec {
     ...(ref ? [{ serieId: ref, text: enhet(u.kap, ref).namn }] : []),
     ...fasta.map((id) => ({ serieId: id, text: kortNamn(enhet(u.kap, id)) })),
   ];
+  // Mållinjen (interna kapitel): en streckad linje med "Mål {värde}" i etikettkolumnen
+  if (!stapel && u.kpi.mal !== undefined) {
+    serier.unshift({ id: "mal", namn: "Mål", roll: "mal", varde: u.kpi.mal });
+    etiketter.push({ serieId: "mal", text: "" });
+  }
   const b = bas(u, "tid");
   return {
     ...b,
@@ -309,6 +317,40 @@ function stapelEllerLinje(u: Underlag): ChartSpec {
     },
     hojdklass: "standard",
   };
+}
+
+/**
+ * Fältet mot målet (interna kapitel, 2026-10-14): linjediagram och små
+ * multiplar med mållinje får ett svagt grönt fält där värdet är på rätt sida om
+ * målet och rött där det är på fel sida. Bara när målet ersätter referensen.
+ */
+function medMalBand(spec: ChartSpec, und: Underlag): ChartSpec {
+  const harMal = spec.serier.some((serie) => serie.roll === "mal");
+  if (und.kap.malIStalletForReferens && harMal && (spec.typ === "linje" || spec.typ === "smaMultiplar")) {
+    spec.malBand = und.kpi.riktning === "lag" ? "lag" : "hog";
+  }
+  return spec;
+}
+
+/** Minsta spann på värdeaxeln för andelar utan regioner, i procentenheter. */
+const MINSTA_SPANN = 20;
+
+/**
+ * En lugn domän för en ensam andelsserie (interna kapitel): spänner värdena och
+ * målet men minst MINSTA_SPANN procentenheter, så att brus på ett par
+ * procentenheter inte ser dramatiskt ut (jämför hovringskortets skala, 5.8).
+ * undefined för andra format och när spannet redan är stort nog.
+ */
+function lugnDoman(serier: SpecSerie[], fmt: TalFormat): [number, number] | undefined {
+  if (fmt.enhet !== "procent") return undefined;
+  const varden = serier.flatMap((s) => (s.roll === "mal" && s.varde !== undefined ? [s.varde] : (s.punkter ?? []).map((p) => p.varde)))
+    .filter((v): v is number => v !== null && Number.isFinite(v));
+  if (!varden.length) return undefined;
+  const lag = Math.min(...varden), hog = Math.max(...varden);
+  if (hog - lag >= MINSTA_SPANN) return undefined;
+  const mitt = (lag + hog)/2;
+  const nedre = Math.max(0, Math.min(mitt - MINSTA_SPANN/2, 100 - MINSTA_SPANN));
+  return [nedre, nedre + MINSTA_SPANN];
 }
 
 // ── Rangordning ──
@@ -407,14 +449,20 @@ function smaMultiplar(u: Underlag): ChartSpec {
   const f = index ? INDEXFORMAT : u.kpi.format;
   const paneler = ordnaPaneler(u, panelEnheter(u));
   const visa = (id: string) => (index ? somIndex(punkter(u, id)) : punkter(u, id));
-  const ref = referensForEnheter(u) && !index ? u.fokusId : undefined;
+  const ref = referensForEnheter(u) && !index && !u.kap.malIStalletForReferens ? u.fokusId : undefined;
 
   const serier: SpecSerie[] = [
     ...(ref ? [{ id: ref, namn: u.fokusNamnLang, roll: "referens" as const, enhetId: ref, punkter: punkter(u, ref), interaktiv: false }] : []),
     ...paneler.map((e): SpecSerie => ({ id: e.id, namn: kortNamn(e), roll: "fokus", enhetId: e.id, punkter: visa(e.id), interaktiv: false })),
   ];
-  const varden = serier.flatMap((s) => (s.punkter ?? []).map((p) => p.varde)).filter((v): v is number => v !== null);
-  const doman: [number, number] | undefined = varden.length ? [Math.min(...varden), Math.max(...varden)] : undefined;
+  // Målet som mållinje i varje panel (interna kapitel); skalan tar med det
+  if (u.kpi.mal !== undefined && !index) serier.push({ id: "mal", namn: "Mål", roll: "mal", varde: u.kpi.mal });
+  const varden = [...serier.flatMap((s) => (s.punkter ?? []).map((p) => p.varde)), ...(u.kpi.mal !== undefined && !index ? [u.kpi.mal] : [])]
+    .filter((v): v is number => v !== null);
+  // Skalan från noll när läsaren väljer det (andelar och medel)
+  const doman: [number, number] | undefined = varden.length
+    ? [u.ctx.nollSkala && !index ? Math.min(0, ...varden) : Math.min(...varden), Math.max(...varden)]
+    : undefined;
 
   const noter = tidsnoter(u, paneler.map((e) => e.id)).filter((n) => n.typ !== "lucka");
   if (index) noter.push({ typ: "skala", text: `Värdena är index där första perioden är 100, eftersom ${NIVA_ORD[barnNiva(u)].bestamd} skiljer sig mycket i storlek.` });
@@ -456,11 +504,219 @@ export function kpiTillSpec(kpi: KpiModell, kap: KapitelModell, ctx: SpecKontext
     case "tid":
       if (u.tidTyp === "regioner") return linjeRegioner(u);
       if (u.tidTyp === "forvantat") return linjeForvantat(u);
-      return stapelEllerLinje(u);
-    case "rang": return bumpSpec(u) ?? rangSpec(u, "rang");
-    case "enheter": return smaMultiplar(u);
-    case "enheterRang": return rangSpec(u, "enheterRang");
+      {
+        const spec = stapelEllerLinje(u);
+        // Skalan från noll när läsaren väljer det, annars en lugn domän
+        const doman = spec.typ === "linje" && !u.ctx.nollSkala ? lugnDoman(spec.serier, spec.y.format) : undefined;
+        if (doman) spec.y.doman = doman;
+        if (spec.typ === "linje" && u.ctx.nollSkala) spec.y.noll = true;
+        return medMalBand(spec, u);
+      }
+    case "rang":
+      if (!u.regioner.length) return enhetsBump(u, [u.fokusId, ...u.syskon.map((e) => e.id)], u.fokusId, "rang") ?? stapelEllerLinje(u);
+      return bumpSpec(u) ?? rangSpec(u, "rang");
+    case "enheter": return medMalBand(smaMultiplar(u), u);
+    case "enheterRang":
+      return (u.kap.rangordningOverTid ? enhetsBump(u, u.barn.map((e) => e.id), null, "enheterRang") : null) ?? rangSpec(u, "enheterRang");
+    case "profil": return profilSpec(u);
+    case "dimension": return dimensionSpec(u);
   }
+}
+
+// ── Enheternas placering över tid (bumpdiagram) ──
+
+/** Tidsaxel och värdeaxel i ett givet format. */
+function tidAxlar(format: TalFormat) {
+  const x = { typ: "tid" as const, noll: false, format };
+  const y = { typ: "linjar" as const, noll: false, format };
+  return { x, y };
+}
+
+/**
+ * Enheternas plats bland varandra period för period, som regionernas
+ * bumpdiagram (2026-10-14). `fokus` är enheten i fokus (grön, efter
+ * nedborrning) eller null när enheterna under regionen jämförs; då är alla
+ * linjer jämbördiga och kan fästas. Lika värden delar plats. null när måttet
+ * saknar riktning, tidsupplösningen är dag eller vecka, eller färre än två
+ * perioder har platser.
+ */
+function enhetsBump(und: Underlag, ids: string[], fokus: string | null, visning: "rang" | "enheterRang"): ChartSpec | null {
+  const rikt = und.kpi.riktning;
+  if (rikt === "neutral" || und.vy === "dag" || und.vy === "vecka" || ids.length < 2) return null;
+  const antal = und.perioder.length;
+  const per = new Map(ids.map((id) => [id, Array<number | null>(antal).fill(null)]));
+  const platsAv = und.perioder.map((_, i) => {
+    const pl = platser(new Map(ids.map((id) => [id, punkter(und, id)[i]?.varde ?? null])), rikt);
+    for (const [id, plats] of pl) (per.get(id) as (number | null)[])[i] = plats;
+    return pl.size;
+  });
+  const medPlats = und.perioder.map((_, i) => platsAv[i] >= 2);
+  const forsta = medPlats.indexOf(true), sista = medPlats.lastIndexOf(true);
+  if (forsta < 0 || forsta === sista) return null;
+
+  // Utan fokus (enheterna under regionen) har varje enhet en egen färg
+  // (fargIndex, i enheternas ordning så att färgen är densamma varje månad).
+  // Utan fästa visas alla i sin färg med platsen i cirklarna; pekar man på en
+  // tonas de andra ned, och klickar man fästs den: de fästa behåller färgen och
+  // övriga blir grå (charts/typer/bump.tsx, allaFargade). Med fokus (en
+  // nedborrad enhet): fokus grön, syskonen grå och fästbara, som regionerna.
+  const fasta = fastaBland(und, ids.filter((id) => id !== fokus));
+  const serier: SpecSerie[] = ids.map((id, nr) => {
+    const fi = fasta.indexOf(id);
+    const serie: SpecSerie = {
+      id, namn: kortNamn(enhet(und.kap, id)), roll: id === fokus ? "fokus" : fi >= 0 ? "markerad" : "kontext",
+      enhetId: id, punkter: punkter(und, id), platser: per.get(id), interaktiv: id !== fokus,
+    };
+    if (fi >= 0) serie.markeringIndex = fi;
+    if (!fokus) serie.fargIndex = nr;
+    return serie;
+  });
+
+  const jamforId = ids.find((id) => id !== fokus) ?? ids[0];
+  const niva = NIVA_ORD[enhet(und.kap, jamforId).niva];
+  const flest = Math.max(...platsAv);
+  const steg = `${PERIODORD[und.vy]} för ${PERIODORD[und.vy]}`;
+  const intervall = `${periodKort(und.perioder[forsta], und.vy)}${DASH}${periodKort(und.perioder[sista], und.vy)}`;
+  const undertitel = `${mattOchEnhet(und.kpi, und.vy)}. Placering bland ${antalILoptext(flest)} ${niva.flera} ${steg}, plats 1 är bäst, ${intervall}.`;
+
+  // Sammanfattningen: fokus plats först och sist, annars vilka som är först och sist nu
+  const sistaPlats = (serie: SpecSerie) => serie.platser?.[sista] ?? null;
+  const ordnade = [...serier].sort((s1, s2) => (sistaPlats(s1) ?? Infinity) - (sistaPlats(s2) ?? Infinity) || s1.namn.localeCompare(s2.namn, "sv"));
+  const fokusSerie = serier.find((serie) => serie.roll === "fokus");
+  const grund = fokusSerie
+    ? [`Bumpdiagram över platsen för ${fokusSerie.namn} bland ${flest} ${niva.flera} ${steg}, ${intervall}.`]
+    : [`Bumpdiagram över placeringen bland ${flest} ${niva.flera} ${steg}, ${intervall}.`];
+  const tillagg = fokusSerie
+    ? [`Plats ${fokusSerie.platser?.[forsta] ?? DASH} ${periodKort(und.perioder[forsta], und.vy)} och plats ${fokusSerie.platser?.[sista] ?? DASH} ${periodKort(und.perioder[sista], und.vy)}.`]
+    : [`Senast först ${ordnade[0]?.namn}, sist ${ordnade[ordnade.length - 1]?.namn}.`];
+
+  // Dolda enheter får ingen plats (platsen skulle röja det dolda värdet), så
+  // antalet som rangordnas kan skifta; noten säger det.
+  const noter = tidsnoter(und, ids).filter((not) => not.typ !== "lucka");
+  const antalRangordnade = new Set(platsAv.filter((v) => v >= 2));
+  if (antalRangordnade.size > 1) {
+    noter.push({ typ: "fotnot", text: `Antalet ${niva.flera} som rangordnas skiftar mellan månaderna, eftersom värden döljs enligt regeln om minsta antal. Platsen gäller bland dem som har ett värde den månaden; se tooltipen.` });
+  }
+
+  const b = bas(und, visning);
+  return {
+    ...b,
+    undertitel,
+    sammanfattning: inom200(grund, tillagg),
+    typ: "bump",
+    etiketter: serier.map((serie) => ({ serieId: serie.id, text: serie.namn })),
+    jamforbara: jamforbaraFor(und, ids.filter((id) => id !== fokus), sista),
+    jamforNiva: jamforNivaFor(enhet(und.kap, jamforId).niva),
+    ...(fokus ? {} : { allaFargade: true }),
+    serier,
+    ...tidAxlar(und.kpi.format),
+    noter,
+    tabell: {
+      caption: `${b.titel}: plats bland ${niva.bestamd} per ${PERIODORD[und.vy]}`,
+      kolumner: [versal(niva.en), ...periodKolumner(und)],
+      rader: ordnade.map((serie) => [serie.namn, ...(serie.platser ?? []).map((p) => (p === null ? null : String(p)))]),
+      ...(fokusSerie ? { fokusRad: ordnade.indexOf(fokusSerie) } : {}),
+    },
+    hojdklass: "bump",
+    platsAv,
+  };
+}
+
+// ── Väntetidsprofil och dimension (kapitlet Tillgänglighet) ──
+
+const ANTAL: TalFormat = { enhet: "antal", decimaler: 0, etikett: "" };
+
+/** Tidsaxel och värdeaxel för ett antal från noll. */
+function antalAxlar() {
+  const x = { typ: "tid" as const, noll: false, format: ANTAL };
+  const y = { typ: "linjar" as const, noll: true, format: ANTAL };
+  return { x, y };
+}
+
+/**
+ * Väntetidsprofilen (charts/typer/staplad.tsx): antalet per väntetidsintervall
+ * för fokusenheten, en stapel per period. Undertiteln säger vad stapeln räknar
+ * (väntande vid månadens slut eller genomförda under månaden).
+ */
+function profilSpec(und: Underlag): ChartSpec {
+  const profil = und.kpi.profil;
+  const rad = profil?.serier[und.fokusId] ?? [];
+  const segment = profil?.segment ?? [];
+  const serier: SpecSerie[] = segment.map((seg, k) => ({
+    id: `segment-${seg.id}`, namn: seg.etikett, roll: "segment", segmentIndex: k, interaktiv: false,
+    punkter: rad.map((p): Punkt => ({
+      period: p.period, etikett: periodKort(p.period, und.vy), varde: p.antal ? p.antal[k] : null,
+      ...(p.undertryckt ? { undertryckt: true } : {}),
+    })),
+  }));
+  const summa = rad.map((p) => (p.antal ? p.antal.reduce((acc, v) => acc + v, 0) : null));
+  const undertryckt = rad.map((p) => !!p.undertryckt);
+
+  const namn = und.kpi.namn;
+  const vad = /^antal/i.test(namn) ? namn : `Antal ${forstaLiten(namn)}`;
+  const nar = /väntande/i.test(namn) ? ", räknat den sista dagen i månaden" : " per månad";
+  const index = summa.map((v, i) => (v === null ? -1 : i)).filter((i) => i >= 0);
+  const forsta = index[0] ?? 0, sista = index[index.length - 1] ?? 0;
+  const intervall = rad.length ? `${periodKort(rad[forsta].period, und.vy)}${DASH}${periodKort(rad[sista].period, und.vy)}` : "";
+  const undertitel = `${vad} efter väntetid${nar}. ${und.fokusNamnLang}, ${intervall}.`;
+
+  const overSista = rad[sista]?.antal?.[segment.length - 1] ?? null;
+  const grund = [`Staplat stapeldiagram som visar ${forstaLiten(vad)} efter väntetid för ${und.fokusNamn}, ${intervall}.`];
+  const totalt = summa[sista];
+  const tillagg = totalt !== null && totalt !== undefined
+    ? [`Senaste månaden ${tal(totalt)} totalt${overSista !== null ? `, varav ${tal(overSista)} ${forstaLiten(segment[segment.length - 1]?.etikett ?? "")}` : ""}.`]
+    : [];
+  const sammanfattning = inom200(grund, tillagg);
+
+  const noter: Not[] = und.kpi.noter.filter((n) => n.typ === "fotnot" && !/Skuggmått/.test(n.text));
+  if (undertryckt.some(Boolean)) noter.push(...undertrycktNot(und, [und.fokusId]));
+  const b = bas(und, "profil");
+  return {
+    ...b,
+    undertitel,
+    sammanfattning,
+    typ: "staplad",
+    etiketter: serier.map((s) => ({ serieId: s.id, text: s.namn })),
+    serier,
+    ...antalAxlar(),
+    noter,
+    tabell: {
+      caption: b.titel,
+      kolumner: ["Period", ...segment.map((seg) => seg.etikett), "Totalt"],
+      rader: rad.map((p, i) => [periodKort(p.period, und.vy), ...segment.map((_, k) => (p.undertryckt ? UNDERTRYCKT : p.antal ? p.antal[k] : null)),
+        p.undertryckt ? UNDERTRYCKT : summa[i]]),
+    },
+    hojdklass: "standard",
+    staplad: { summa, undertryckt },
+  };
+}
+
+/**
+ * En dimension (yrkeskategori, fas) som små multiplar: samma figur som
+ * enheterna men utan nedborrning, eftersom kategorierna inte är organisation.
+ * Volymen per kategori står i en not, eftersom andelen per yrke måste läsas
+ * tillsammans med hur många besök yrket tar (ärendemixen).
+ */
+function dimensionSpec(und: Underlag): ChartSpec {
+  const dim: Underlag = { ...und, barn: und.dimension };
+  const spec = smaMultiplar(dim);
+  const noter = [...spec.noter];
+  const sista = und.perioder.length - 1;
+  if (und.kpi.aggregering !== "summa" && sista >= 0) {
+    const volym = ordnaPaneler(dim, und.dimension).map((e) => {
+      const n = punkter(und, e.id)[sista]?.n;
+      return n === undefined ? null : `${kortNamn(e).toLocaleLowerCase("sv")} ${tal(n)}`;
+    }).filter((txt): txt is string => txt !== null);
+    if (volym.length) noter.push({ typ: "fotnot", text: `Antal i ${periodKort(und.perioder[sista], und.vy)}: ${volym.join(", ")}.` });
+  }
+  return medMalBand({
+    ...spec,
+    id: spec.id.replace(":enheter", ":dimension"),
+    undertitel: figurUndertitel(und.kpi, und.kap, und.ctx, "dimension"),
+    sammanfattning: textsammanfattning(und.kpi, und.kap, und.ctx, "dimension"),
+    noter,
+    borrbar: false,
+  }, und);
 }
 
 /**

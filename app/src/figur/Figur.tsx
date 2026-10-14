@@ -44,6 +44,8 @@ export interface FigurProps {
   rubrikniva?: 3 | 4;                                  // 4 i indikatorn
   visningar?: { id: VisningId; etikett: string }[]; visning?: VisningId; onVisning?(v: VisningId): void;
   dagFlik?: { pa: boolean; onByt(pa: boolean): void };
+  /** Värdeaxeln från noll eller anpassad (interna kapitel). Knappen visas i linjediagram och små multiplar. */
+  skala?: { noll: boolean; onByt(noll: boolean): void };
   brodsmula?: { id: string; namn: string }[]; onFokus?(enhetId: string): void;
   fasta?: string[]; onFasta?(ids: string[]): void;
   atgarder?: ("tabell" | "ladda" | "forstora")[];      // förval alla tre
@@ -206,6 +208,7 @@ export default function Figur(props: FigurProps) {
               onTabell={() => setTabell((t) => !t)}
               onLadda={(f) => { void ladda(f); }}
               onForstora={() => setForstorad(true)}
+              {...(props.skala && (spec.typ === "linje" || spec.typ === "smaMultiplar") ? { skala: props.skala } : {})}
             />
           )}
         </Kallrad>

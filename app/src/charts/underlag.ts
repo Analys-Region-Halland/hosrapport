@@ -5,7 +5,7 @@
 // vilka underliggande enheter finns, vilken graftyp visar "Över tid" och vilka
 // rader har rangordningen.
 
-import { RIKET_ID } from "../data/modell";
+import { DIMENSIONER, RIKET_ID } from "../data/modell";
 import type { Enhet, KapitelModell, KpiModell, Niva, Punkt, Status, VyId } from "../data/modell";
 import { platser, sistaMedVarde } from "../data/normalisera";
 import type { SpecKontext, VisningId } from "./spec";
@@ -24,6 +24,10 @@ export const NIVA_ORD: Record<Niva, { en: string; flera: string; bestamd: string
   vardcentral: { en: "vårdcentral", flera: "vårdcentraler", bestamd: "vårdcentralerna" },
   ambulansomrade: { en: "ambulansområde", flera: "ambulansområden", bestamd: "ambulansområdena" },
   ambulansstation: { en: "station", flera: "stationer", bestamd: "stationerna" },
+  kommun: { en: "kommun", flera: "kommuner", bestamd: "kommunerna" },
+  mottagning: { en: "mottagning", flera: "mottagningar", bestamd: "mottagningarna" },
+  yrkeskategori: { en: "yrkeskategori", flera: "yrkeskategorier", bestamd: "yrkeskategorierna" },
+  fas: { en: "fas", flera: "faser", bestamd: "faserna" },
 };
 
 export const PERIODORD: Record<VyId, string> = { dag: "dag", vecka: "vecka", manad: "månad", kvartal: "kvartal", ar: "år" };
@@ -60,6 +64,10 @@ export interface Underlag {
   syskon: Enhet[];
   /** Underliggande enheter med serie. */
   barn: Enhet[];
+  /** Kategorier i en dimension under fokus (yrkeskategori, fas): summerar till fokus men går inte att borra i. */
+  dimension: Enhet[];
+  /** Fokusenheten har en väntetidsprofil. */
+  harProfil: boolean;
   tidTyp: TidTyp;
 }
 
@@ -93,7 +101,10 @@ export function underlag(kpi: KpiModell, kap: KapitelModell, ctx: SpecKontext): 
   const referensId = foralder && harSerie(foralder) ? foralder : undefined;
   const syskon = fokus.niva === "region" ? [] : kap.enheter.filter((e) =>
     e.id !== fokusId && e.parent_id === fokus.parent_id && e.niva === fokus.niva && harSerie(e.id));
-  const barn = kap.enheter.filter((e) => e.parent_id === fokusId && harSerie(e.id));
+  const underFokus = kap.enheter.filter((e) => e.parent_id === fokusId && harSerie(e.id));
+  const barn = underFokus.filter((e) => !DIMENSIONER.includes(e.niva));
+  const dimension = underFokus.filter((e) => DIMENSIONER.includes(e.niva));
+  const harProfil = !dagar && !!kpi.profil?.serier[fokusId]?.some((p) => p.antal !== null);
 
   const harIntervall = punkter(bas, fokusId).some((p) => p.lo80 !== undefined && p.hi80 !== undefined);
   const tidTyp: TidTyp =
@@ -115,6 +126,8 @@ export function underlag(kpi: KpiModell, kap: KapitelModell, ctx: SpecKontext): 
     referensId,
     syskon,
     barn,
+    dimension,
+    harProfil,
     tidTyp,
   };
 }
@@ -123,10 +136,17 @@ export function underlag(kpi: KpiModell, kap: KapitelModell, ctx: SpecKontext): 
 export function tillgangliga(u: Underlag): VisningId[] {
   const ut: VisningId[] = ["tid"];
   if (u.regioner.length) ut.push("rang");
+  // En enhet (efter nedborrning) får sin placering bland syskonen över tid
+  else if (u.kap.rangordningOverTid && u.syskon.length >= 2 && u.kpi.riktning !== "neutral" && u.vy !== "dag" && u.vy !== "vecka") ut.push("rang");
+  if (u.harProfil) ut.push("profil");
   if (u.barn.length >= 2) ut.push("enheter");
   if (u.barn.length >= 3) ut.push("enheterRang");
+  if (u.dimension.length >= 2) ut.push("dimension");
   return ut;
 }
+
+/** Dimensionens nivå (yrkeskategori, fas). */
+export const dimensionNiva = (und: Underlag): Niva => und.dimension[0]?.niva ?? "yrkeskategori";
 
 /** Den begärda visningen, eller "tid" om datan inte räcker till den. */
 export function giltigVisning(u: Underlag, visning: VisningId): VisningId {
@@ -217,7 +237,7 @@ export function rangordning(u: Underlag, visning: "rang" | "enheterRang"): Rango
   }
 
   let referens: Rangordning["referens"];
-  const refId = visning === "rang" ? (u.referensId === RIKET_ID ? RIKET_ID : undefined) : (referensForEnheter(u) ? u.fokusId : undefined);
+  const refId = visning === "rang" ? (u.referensId === RIKET_ID ? RIKET_ID : undefined) : (referensForEnheter(u) && !u.kap.malIStalletForReferens ? u.fokusId : undefined);
   if (refId) {
     const v = punkter(u, refId)[index]?.varde;
     if (v !== null && v !== undefined) {

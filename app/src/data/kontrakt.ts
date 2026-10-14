@@ -19,6 +19,9 @@ export interface RaSektionSummering {
   n_kpier: number;
   n_delar: number;
   status: { gron: number; gul: number; rod: number };
+  /** Kapitlets egen senaste period (kontrakt v2), när den skiljer sig från vyns. */
+  period?: string;
+  nasta_period?: { datum: string; etikett: string };
 }
 
 /** En tidsupplösning i manifestet. */
@@ -181,5 +184,80 @@ export function valideraKontrakt(raw: unknown): string[] {
       kpiIds.forEach((id) => { if (!ids.has(id)) fel.push(`delar[${i}]: okänd indikator ${String(id)}`); });
     });
   }
+  return fel;
+}
+
+// ── Kontrakt v2 (kapitlet Tillgänglighet, R/teman/tillganglighet/bygg.R) ──
+//
+// Sektionen skrivs nästan i KapitelModells form: enheterna som träd (parent_id),
+// en serie per enhet med n och undertryckning, format, riktning, mål, varianter
+// per gräns och väntetidsprofilen. normaliseraV2 lägger bara serierna på ett
+// gemensamt periodrutnät och sätter etiketter.
+
+export interface RaPunktV2 { period: string; varde: number | null; n?: number; undertryckt?: boolean }
+
+export interface RaSerieV2 {
+  senaste: number | null;
+  forandring?: number;
+  status?: Status;
+  tidsserie: RaPunktV2[];
+}
+
+export interface RaKpiV2 {
+  id: string;
+  namn: string;
+  format: { enhet: "procent" | "antal" | "minuter" | "kronor" | "kvot" | "per_invanare"; decimaler: number; etikett: string };
+  aggregering: "medel" | "summa" | "andel";
+  riktning: "hog" | "lag" | "neutral";
+  status: Status | null;
+  mal?: number | null;
+  fokus: string;
+  beskrivning?: string;
+  analystext: string;
+  fakta?: Fakta;
+  kalla?: Kalla;
+  noter?: { typ: "seriebrott" | "fotnot" | "lucka" | "undertryckt" | "skala"; period?: string; text: string; begrepp_id?: string }[];
+  serier: Record<string, RaSerieV2>;
+  jamforelse?: { typ: "foregaende_period"; varde: number; period: string };
+  varianter?: { etikett: string; standard: string; val: { id: string; etikett: string; beskrivning?: string; kpi?: RaKpiV2 }[] };
+  profil?: { segment: { id: string; etikett: string }[]; serier: Record<string, { period: string; antal: number[] | null; undertryckt?: boolean }[]> };
+  uppsattning?: {
+    finns: string; valt: string; varfor: string; mal?: string[]; beslut?: string[];
+    matt?: { id: number; namn: string }[]; tabell?: string;
+  };
+}
+
+export interface RaSektionV2 {
+  kontrakt_version: 2;
+  id: string;
+  namn: string;
+  dek?: string;
+  period?: { iso: string; text: string };
+  nasta_period?: { datum: string; etikett: string };
+  syntetisk?: boolean;
+  min_n?: number;
+  enheter: { id: string; namn: string; kortnamn?: string; niva: string; parent_id: string | null; ordning?: number }[];
+  avsnitt: { id: string; namn: string; dek?: string; kpi_ids: string[] }[];
+  huvudpunkter?: { text: string; kpi_id?: string; ton: "positiv" | "negativ" | "neutral" }[];
+  inledning?: string[];
+  kallor?: KallaRef[];
+  kpier: RaKpiV2[];
+}
+
+/** Kontrollerar formen på en v2-sektion. Tom lista = giltig. */
+export function valideraKontraktV2(raw: unknown): string[] {
+  if (!arObjekt(raw)) return ["Sektionen är inte ett objekt"];
+  const fel: string[] = [];
+  if (typeof raw.id !== "string") fel.push("Sektionen saknar id");
+  if (!Array.isArray(raw.enheter)) fel.push("Sektionen saknar enheter");
+  if (!Array.isArray(raw.avsnitt)) fel.push("Sektionen saknar avsnitt");
+  if (!Array.isArray(raw.kpier)) return [...fel, "Sektionen saknar kpier"];
+  const kpier: unknown[] = raw.kpier;
+  kpier.forEach((k, i) => {
+    if (!arObjekt(k) || typeof k.id !== "string") { fel.push(`kpier[${i}] saknar id`); return; }
+    if (!arObjekt(k.serier)) fel.push(`${k.id}: saknar serier`);
+    if (!arObjekt(k.format)) fel.push(`${k.id}: saknar format`);
+    if (typeof k.fokus !== "string" || !arObjekt(k.serier) || !arObjekt(k.serier[k.fokus])) fel.push(`${k.id}: saknar fokusens serie`);
+  });
   return fel;
 }

@@ -22,6 +22,7 @@ import { period, varde } from "../../design/format";
 import { kompaktHojd, smaMultiplarKolumner, tema, type Tema } from "../../design/tema";
 import { GEOMETRI } from "../karna/geometri";
 import { panelinteraktion } from "../karna/interaktion";
+import { malFalt } from "../karna/malfalt";
 import { kortaText, textbredd } from "../karna/matt";
 import { skarp } from "../karna/ritstil";
 import { linjarSkala, tickText, tidsaxel, tidsskala, tidsTicks, vardeTicks } from "../karna/skalor";
@@ -56,6 +57,11 @@ const senaste = (s: SpecSerie | undefined) => [...(s?.punkter ?? [])].reverse().
 /** Statusmarkörens bredd: texten i typ.roll.not 600 och sidoluft (stilguiden 5.1). */
 const markorBredd = (ord: string, t: Tema) => textbredd(ord, t.typ.roll.not.viktStark) + 2 * t.komponent.statusmarkor.sidoluft;
 
+/** Mållinjens etikett: högerställd ovanför linjen, med vit kant mot serierna. */
+function malText([x, y]: [number, number], text: string, farg: string, stil: { vikt: number; storlek: number }, serieId: string): Form {
+  return { typ: "text", serieId, x, y, text, farg, vikt: stil.vikt, storlek: stil.storlek, ankare: "end", halo: true };
+}
+
 /**
  * Panelernas gemensamma geometri: kolumner, tickvärden (delad skala),
  * panelbredd och höjd, och om rubriken behöver två rader.
@@ -70,6 +76,9 @@ export function panelGeometri(spec: ChartSpec, bredd: number, t: Tema = tema) {
   // Delad skala (stilguiden 6.3): specens domän, annars alla värden
   const alla = [...paneler.map((p) => p.serie), ...(referens ? [referens] : [])]
     .flatMap((s) => (s.punkter ?? []).map((p) => p.varde)).filter((v): v is number => v !== null && Number.isFinite(v));
+  // Mållinjen ska alltid synas i panelerna (interna kapitel, 2026-10-14)
+  const malVarde = spec.serier.find((s) => s.roll === "mal")?.varde;
+  if (malVarde !== undefined) alla.push(malVarde);
   const doman = spec.y.doman ?? (alla.length ? [Math.min(...alla), Math.max(...alla)] as [number, number] : [0, 1] as [number, number]);
   const vt = vardeTicks(doman[0], doman[1], true, spec.y.noll);
   const tickTexter = vt.ticks.map((v) => tickText(v, format, vt.decimaler));
@@ -200,6 +209,19 @@ function layout(spec: ChartSpec, storlek: { bredd: number; hojd: number }, t: Te
       const sista = [...v].reverse().find((d) => d[1] !== null);
       if (sista) lagg("referens", { typ: "punkt", serieId: referens.id, x: x(sista[0]), y: y(sista[1] as number), r: r.punktradie, farg: r.farg }, referens.id);
       for (const [i, val] of v) if (val !== null) panelStopp.push({ serieId: referens.id, index: i, x: x(i), y: y(val), varde: val });
+    }
+    // Mållinjen i varje panel, med "Mål {värde}" i den första
+    const malSerie = spec.serier.find((s) => s.roll === "mal");
+    if (malSerie?.varde !== undefined) {
+      const ym = skarp(y(malSerie.varde));
+      const ms = roll.mal;
+      lagg("mal", { typ: "streck", x1: plot.x, y1: ym, x2: plot.x + plot.b, y2: ym, farg: ms.farg, bredd: ms.bredd, streck: ms.streck }, malSerie.id);
+      // Fältet mot målet: grönt på rätt sida, rött på fel sida (karna/malfalt.ts)
+      if (spec.malBand) {
+        const ytan = { topp: plot.y, botten: plot.y + plot.h };
+        for (const form of malFalt(serie.id, varden.get(serie.id) ?? [], x, y, malSerie.varde, ytan, t, spec.malBand === "lag")) lagg("band", form, serie.id);
+      }
+      if (nr === 0) lagg("punkter", malText([plot.x + plot.b, ym - t.rum[1]], `Mål ${varde(malSerie.varde, format)}`, ms.farg, not, malSerie.id), malSerie.id);
     }
     const v = varden.get(serie.id) ?? [];
     const f = roll.fokus;

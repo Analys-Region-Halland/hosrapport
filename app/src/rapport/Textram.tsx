@@ -17,7 +17,7 @@ import type { Route } from "../nav/route";
 import s from "./Textram.module.css";
 
 export interface TextramProps {
-  ikon: "ai" | "kommentar";
+  ikon: "ai" | "kommentar" | "data";
   etikett: string;
   /** En markering efter etiketten, t.ex. "Fiktivt exempel". */
   markering?: string;
@@ -33,6 +33,8 @@ export interface TextramProps {
 const IKONER: Record<TextramProps["ikon"], ReactNode> = {
   ai: <path className={s.fylld} d="M10 2.5 11.7 8.3 17.5 10 11.7 11.7 10 17.5 8.3 11.7 2.5 10 8.3 8.3Z" />,
   kommentar: <path d="M3.5 4.5h13a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H9l-4 3v-3H3.5a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Z" />,
+  // Datalagret: en databascylinder
+  data: <path d="M4 5.5c0-1.4 2.7-2.5 6-2.5s6 1.1 6 2.5v9c0 1.4-2.7 2.5-6 2.5s-6-1.1-6-2.5Z M4 5.5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5 M4 10c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5" />,
 };
 
 export default function Textram({ ikon, etikett, markering, uppgifter, lank, children, data = {} }: TextramProps): ReactNode {

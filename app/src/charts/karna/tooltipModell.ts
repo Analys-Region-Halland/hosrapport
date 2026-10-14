@@ -62,9 +62,10 @@ export function serieFarg(s: SpecSerie): string {
   switch (s.roll) {
     case "fokus": return r.fokus.farg;
     case "referens": return r.referens.farg;
-    case "markerad": return r.markerad.farg[(s.markeringIndex ?? 0) % r.markerad.farg.length];
+    case "markerad": return r.markerad.farg[(s.fargIndex ?? s.markeringIndex ?? 0) % r.markerad.farg.length];
     case "mal": return r.mal.farg;
-    default: return r.kontextAktiv.farg;
+    // En serie med egen färg (enheternas bumpdiagram) har den även när den inte är fäst
+    default: return s.fargIndex !== undefined ? r.markerad.farg[s.fargIndex % r.markerad.farg.length] : r.kontextAktiv.farg;
   }
 }
 

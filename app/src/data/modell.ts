@@ -22,7 +22,14 @@ export type VyId = "dag" | "vecka" | "manad" | "kvartal" | "ar";
 // enheter (Nord och Syd) inte kallas sjukhus och kan borras ned till stationer.
 export type Niva =
   | "riket" | "region" | "forvaltning" | "sjukhus" | "verksamhet" | "avdelning" | "vardcentral"
-  | "ambulansomrade" | "ambulansstation";
+  | "ambulansomrade" | "ambulansstation"
+  // Tillägg för kapitlet Tillgänglighet: kommunerna (vårdcentralerna i kommunen),
+  // mottagningar, och två dimensioner som summerar till regionen men inte är
+  // organisation (ingen nedborrning, egen flik i figuren).
+  | "kommun" | "mottagning" | "yrkeskategori" | "fas";
+
+/** Nivåer som är dimensioner, inte organisation. */
+export const DIMENSIONER: readonly Niva[] = ["yrkeskategori", "fas"];
 
 export interface Enhet {
   id: string;              // Kolada-kod för regioner ("0013" = Region Halland, "0000" = riket), annars slug
@@ -87,7 +94,42 @@ export interface KpiModell {
   beskrivning?: string;
   noter: Not[];
   dagar_sammanfattning?: { n_dagar: number; n_i_fas: number; n_bevaka: number; n_avvikelse: number };
+  /** Målvärde i indikatorns format (interna kapitel). Ritas som mållinje. */
+  mal?: number;
+  /** Samma indikator med andra gränser (30, 60, 90 dagar). Läsaren väljer ovanför analysen. */
+  varianter?: KpiVarianter;
+  /** Väntetidsprofilen: antal per väntetidsintervall, per enhet och period. */
+  profil?: Profil;
+  /** Uppsättningen i datalagret: vad som finns, hur och varför det redovisas, mål och beslut. */
+  uppsattning?: Uppsattning;
 }
+
+/** Rutan "Datalagret och redovisningen" (kapitlet Tillgänglighet). */
+export interface Uppsattning {
+  finns: string;
+  valt: string;
+  varfor: string;
+  /** Nationellt mål, riksnivå och regionens exempelmål, med källa i texten. */
+  mal: string[];
+  /** Det som behöver beslutas, målnivån först. */
+  beslut: string[];
+  /** Måtten i datalagrets modell: D_Mått_ID och namn. */
+  matt: { id: number; namn: string }[];
+  /** Tabellen måtten hämtas ur (fryst eller daglig). */
+  tabell: string;
+}
+
+/**
+ * Varianter av en indikator (kapitlet Tillgänglighet): samma mått med en annan
+ * gräns. Standardvarianten är indikatorn själv och saknar därför `kpi`; den
+ * används i Läget i korthet, statusen och huvudpunkterna.
+ */
+export interface KpiVariant { id: string; etikett: string; beskrivning?: string; kpi?: KpiModell }
+export interface KpiVarianter { etikett: string; standard: string; val: KpiVariant[] }
+
+/** En period i väntetidsprofilen: ett antal per segment; null = dold eller saknas. */
+export interface ProfilPunkt { period: string; antal: number[] | null; undertryckt?: boolean }
+export interface Profil { segment: { id: string; etikett: string }[]; serier: Record<string, ProfilPunkt[]> }
 
 export interface AvsnittModell { id: string; namn: string; dek?: string; kpi_ids: string[] }
 
@@ -99,6 +141,22 @@ export interface KapitelModell {
   kpier: KpiModell[];
   om_statistiken: string[];                   // dagens `inledning`
   kallor: KallaRef[]; leverans: KallaRef[];
+  /** Kapitlets egen senaste period och nästa uppdatering (kontrakt v2), när de skiljer sig från vyns. */
+  period?: { iso: string; text: string; nasta?: string };
+  /** Exempeldata: siffrorna är syntetiska. */
+  syntetisk?: boolean;
+  /**
+   * Enheternas rangordning visas som placering över tid (bumpdiagram), och en
+   * enhet får sin placering bland syskonen som egen flik (kapitlet
+   * Tillgänglighet, 2026-10-14). Utan flaggan: punktdiagram för senaste perioden.
+   */
+  rangordningOverTid?: boolean;
+  /**
+   * Ingen streckad referens till överordnad nivå i enheternas grafer; målet
+   * ritas i stället (kapitlet Tillgänglighet, 2026-10-14: regionens snitt bland
+   * verksamheterna var otydligt, och riket finns inte i datalagret).
+   */
+  malIStalletForReferens?: boolean;
 }
 
 // ── Typer som R levererar oförändrade. Kopierade från src/types.ts (fryst,

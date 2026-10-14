@@ -12,12 +12,19 @@ export interface AtgarderProps {
   onTabell(): void;
   onLadda(format: "csv" | "svg" | "png"): void;
   onForstora(): void;
+  /** Värdeaxeln från noll eller anpassad efter datan (interna kapitel). Saknas = ingen knapp. */
+  skala?: { noll: boolean; onByt(noll: boolean): void };
 }
 
-export default function Atgarder({ atgarder, tabellVisas, onTabell, onLadda, onForstora }: AtgarderProps) {
-  if (atgarder.length === 0) return null;
+export default function Atgarder({ atgarder, tabellVisas, onTabell, onLadda, onForstora, skala }: AtgarderProps) {
+  if (atgarder.length === 0 && !skala) return null;
   return (
     <div className={s.atgarder} data-atgarder="">
+      {skala && !tabellVisas && (
+        <Knapp onClick={() => skala.onByt(!skala.noll)} aria-pressed={skala.noll} data-atgard="skala">
+          {skala.noll ? "Anpassa skalan" : "Skala från 0"}
+        </Knapp>
+      )}
       {atgarder.includes("tabell") && (
         <Knapp onClick={onTabell} data-atgard="tabell">{tabellVisas ? "Diagram" : "Tabell"}</Knapp>
       )}

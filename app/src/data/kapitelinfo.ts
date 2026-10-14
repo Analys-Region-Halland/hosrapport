@@ -138,11 +138,22 @@ export const TEMAN: KategoriDef[] = [
   },
   {
     id: "internt",
-    namn: "Interna analysexempel",
+    namn: "Intern uppföljning",
     kicker: "Regionens egna system",
     beskrivning:
-      "Regionens egna system, med en annan takt och en annan metod: dygnsdata med statistiska signalgränser i stället för placering bland regionerna. Mallen för de interna områden som tillkommer.",
+      "Regionens egna system, med en annan takt och en annan metod: mål och statistiska signalgränser i stället för placering bland regionerna.",
     omraden: [
+      {
+        id: "tillganglighet",
+        namn: "Tillgänglighet och vårdgaranti",
+        beskrivning:
+          "Väntetider och vårdgaranti månad för månad: primärvården, kön och den genomförda vården i specialiserad vård, BUP och akuten. Varje gräns, 30, 60 eller 90 dagar, är ett val i samma indikator.",
+        datatyp: "intern",
+        kalla: "Regionens datalager, modellen Tillgänglighet",
+        takt: "Månadsvis",
+        jamforelse: "Regionens mål och föregående år",
+        notis: "Exempeldata tills månadsuttaget är på plats.",
+      },
       {
         id: "akutflode",
         namn: "Akutflöde",

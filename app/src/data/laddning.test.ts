@@ -16,7 +16,7 @@ describe("laddning", () => {
       return new Response(readFileSync(DATA + fil, "utf8"), { status: 200 });
     });
     const manifest = await laddaManifest();
-    expect(manifest.manad?.sektioner.map((s) => s.id)).toEqual(["akutflode"]);
+    expect(manifest.manad?.sektioner.map((s) => s.id)).toEqual(["akutflode", "tillganglighet"]);
     const kap = await laddaKapitel("manad", "akutflode");
     expect(kap.kpier.map((k) => k.id)).toEqual(["belaggning", "akutbesok", "vantetid", "ambulans"]);
     expect(await laddaKapitel("manad", "akutflode")).toBe(kap);
