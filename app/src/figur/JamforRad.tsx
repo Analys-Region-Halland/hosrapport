@@ -71,40 +71,57 @@ export default function JamforRad({ spec, fasta, onFasta }: JamforRadProps) {
     onFasta(fasta.filter((f) => f !== id));
   };
 
+  const rensaAlla = () => { fokusEfter.current = 0; onFasta([]); };
+
   return (
     <div className={s.rad} data-jamfor="">
       <Knapp
         ref={setKnapp}
-        ton="fokus"
+        typ="meny"
         aria-haspopup="dialog"
         aria-expanded={oppen}
         aria-controls={oppen ? listaId : undefined}
         onClick={() => setOppen((o) => !o)}
         data-jamfor-knapp=""
       >
-        + Jämför med {nivanamn}
+        <span className={s.knappInnehall}>
+          <IkonLager />
+          Jämför med {nivanamn}
+          {fasta.length > 0 && <span className={s.antal} aria-label={`, ${fasta.length} valda`}>{fasta.length}</span>}
+          <IkonPil oppen={oppen} />
+        </span>
       </Knapp>
       <Popover oppen={oppen} onStang={() => setOppen(false)} ankare={knapp} etikett={`Jämför med ${nivanamn}`} id={listaId}>
         <div ref={lista} className={s.lista} data-jamfor-lista="">
-          <p className={s.tips}>{tips}</p>
+          <div className={s.listhuvud}>
+            <p className={s.tips}>{tips}</p>
+            {fasta.length > 0 && (
+              <button type="button" className={s.rensaLank} onClick={rensaAlla} data-rensa-lista="">Rensa alla</button>
+            )}
+          </div>
           <div className={s.rader}>
-            {alfabetisk.map((j) => (
-              <label key={j.enhetId} className={s.val} style={{ minBlockSize: tema.komponent.jamforLista.radhojd }}>
-                <input
-                  type="checkbox"
-                  value={j.enhetId}
-                  checked={fasta.includes(j.enhetId)}
-                  onChange={() => onFasta(vaxlaFast(fasta, j.enhetId))}
-                />
-                <span className={s.namn}>{j.namn}</span>
-                <span className={s.varde}>{varde(j.senaste, spec.y.format)}</span>
-              </label>
-            ))}
+            {alfabetisk.map((j) => {
+              const vald = fasta.includes(j.enhetId);
+              const farg = vald ? markeringsIndex(spec, fasta, j.enhetId) : null;
+              return (
+                <label key={j.enhetId} className={s.val} style={{ minBlockSize: tema.komponent.jamforLista.radhojd }} data-vald={vald || undefined}>
+                  <input
+                    type="checkbox"
+                    value={j.enhetId}
+                    checked={vald}
+                    onChange={() => onFasta(vaxlaFast(fasta, j.enhetId))}
+                  />
+                  {farg !== null && <span className={s.prick} aria-hidden="true" style={{ background: `var(--farg-diagram-markering-${farg})` }} />}
+                  <span className={s.namn}>{j.namn}</span>
+                  <span className={s.varde}>{varde(j.senaste, spec.y.format)}</span>
+                </label>
+              );
+            })}
           </div>
         </div>
       </Popover>
       {fasta.length > 0 && (
-        <div ref={chips} className={s.rad} data-chips="">
+        <div ref={chips} className={s.chips} data-chips="">
           {fasta.map((id, i) => {
             const namn = jamforNamn(spec, id);
             const farg = markeringsIndex(spec, fasta, id);
@@ -114,34 +131,46 @@ export default function JamforRad({ spec, fasta, onFasta }: JamforRadProps) {
                 type="button"
                 className={s.chip}
                 aria-label={`Ta bort ${namn} ur grafen`}
+                title={`Ta bort ${namn}`}
                 onClick={() => taBort(id, i)}
                 data-chip={id}
+                style={{ ["--chipfarg" as string]: `var(--farg-diagram-markering-${farg})` }}
               >
-                <span
-                  className={s.streck}
-                  aria-hidden="true"
-                  style={{
-                    background: `var(--farg-diagram-markering-${farg})`,
-                    blockSize: tema.diagram.roll.markerad.bredd,
-                  }}
-                />
+                <span className={s.prick} aria-hidden="true" />
                 <span className={s.chipNamn}>{namn}</span>
-                <span className={s.kryss} aria-hidden="true">×</span>
+                <span className={s.kryss} aria-hidden="true">
+                  <svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" /></svg>
+                </span>
               </button>
             );
           })}
-          {fasta.length > 1 && (
-            <button
-              type="button"
-              className={`${s.chip} ${s.rensa}`}
-              onClick={() => { fokusEfter.current = 0; onFasta([]); }}
-              data-rensa=""
-            >
-              Rensa
-            </button>
-          )}
+          <button type="button" className={s.rensa} onClick={rensaAlla} data-rensa="">
+            <svg className={s.ikon} viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" />
+            </svg>
+            Rensa alla
+          </button>
         </div>
       )}
     </div>
+  );
+}
+
+/** Ikon för jämförelsen: två lager linjer. */
+function IkonLager() {
+  return (
+    <svg className={s.ikon} viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M2 11.5l3.5-3 3 2 5.5-5" />
+      <path d="M2 7l3.5-2.5 3 1.5 5.5-3.5" className={s.ikonSvag} />
+    </svg>
+  );
+}
+
+/** Pil som visar att listan fälls ut. */
+function IkonPil({ oppen }: { oppen: boolean }) {
+  return (
+    <svg className={`${s.pil} ${oppen ? s.pilOppen : ""}`} viewBox="0 0 12 12" aria-hidden="true">
+      <path d="M3 4.5l3 3 3-3" />
+    </svg>
   );
 }

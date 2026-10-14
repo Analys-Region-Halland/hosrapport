@@ -288,7 +288,7 @@ async function ovrigt(k, bredd) {
   await klicka(k, await u(k, `rad(${q}, "halmstad-medicin-3")`));
   const avd = { titel: await u(k, `titel(${q})`), brod: await u(k, `brodsmula(${q})`), knapp: await u(k, `jamforKnapp(${q})`), flikar: await u(k, `flikar(${q})`) };
   kolla(`${bredd} avdelning: Över tid med tre led i brödsmulan`, avd.brod === "Region Halland › Halmstad › Medicin 3" && avd.flikar.length === 0, JSON.stringify(avd));
-  kolla(`${bredd} avdelning: knappen heter + Jämför med avdelning`, avd.knapp === "+ Jämför med avdelning", avd.knapp);
+  kolla(`${bredd} avdelning: knappen heter Jämför med avdelning`, avd.knapp?.startsWith("Jämför med avdelning"), avd.knapp);
   await klicka(k, await u(k, `mitt("[data-jamfor-knapp]", ${q})`));
   await sov(200);
   const lista = await u(k, "jamforLista()");

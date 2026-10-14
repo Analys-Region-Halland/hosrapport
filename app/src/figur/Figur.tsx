@@ -193,7 +193,9 @@ export default function Figur(props: FigurProps) {
         <div className={`${s.hel} ${s.jamfor}`}>
           <JamforRad spec={spec} fasta={fasta} onFasta={satFasta} />
           <p className={s.tips} aria-hidden="true">
-            {spec.typ === "rangordning" ? "Peka på en rad för värden, klicka för att fästa regionen" : "Peka på en linje för värden, klicka för att fästa den"}
+            {spec.typ === "rangordning"
+              ? "Klicka på en rad för att lägga till regionen i jämförelsen"
+              : "Klicka på en linje eller ett namn för att lägga till den i jämförelsen"}
           </p>
         </div>
       )}

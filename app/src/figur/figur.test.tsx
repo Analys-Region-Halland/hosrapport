@@ -126,7 +126,7 @@ describe("figuren", () => {
     expect(full).toContain('role="tablist"');
     expect(full.match(/role="tab"/g)).toHaveLength(2);
     expect(full).toContain('role="tabpanel"');
-    expect(full).toContain("+ Jämför med region");
+    expect(full).toContain("Jämför med region");
     expect(full).toContain('aria-label="Ta bort Skåne ur grafen"');
     expect(full).toContain('aria-label="Ta bort Stockholm ur grafen"');
     expect(full).toContain("var(--farg-diagram-markering-0)");
@@ -173,19 +173,19 @@ describe("figuren", () => {
   });
 
   it("visar ett tips bredvid jämför-raden som beror på graftypen", () => {
-    expect(full).toContain("Peka på en linje för värden, klicka för att fästa den");
+    expect(full).toContain("Klicka på en linje eller ett namn för att lägga till den i jämförelsen");
     const rang = renderToStaticMarkup(<Figur spec={spec({ typ: "rangordning" })} />);
-    expect(rang).toContain("Peka på en rad för värden, klicka för att fästa regionen");
-    expect(renderToStaticMarkup(<Figur spec={spec({ jamforbara: [] })} />)).not.toContain("Peka på");
+    expect(rang).toContain("Klicka på en rad för att lägga till regionen i jämförelsen");
+    expect(renderToStaticMarkup(<Figur spec={spec({ jamforbara: [] })} />)).not.toContain("Klicka på");
   });
 
   it("jämför med den nivå specen anger, region när den saknas", () => {
     const syskon = { jamforbara: [{ enhetId: "varberg", namn: "Varberg", senaste: 95.1 }] };
     expect(renderToStaticMarkup(<Figur spec={spec({ ...syskon, jamforNiva: { id: "sjukhus", etikett: "sjukhus" } })} />))
-      .toContain("+ Jämför med sjukhus");
+      .toContain("Jämför med sjukhus");
     expect(renderToStaticMarkup(<Figur spec={spec({ ...syskon, jamforNiva: { id: "avdelning", etikett: "avdelning" } })} />))
-      .toContain("+ Jämför med avdelning");
-    expect(renderToStaticMarkup(<Figur spec={spec()} />)).toContain("+ Jämför med region");
+      .toContain("Jämför med avdelning");
+    expect(renderToStaticMarkup(<Figur spec={spec()} />)).toContain("Jämför med region");
   });
 
   it("skickar onFokus vidare till diagrammet (nedborrning, WP10)", () => {
