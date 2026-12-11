@@ -19,6 +19,8 @@ export interface VerktygsradProps {
   children?: ReactNode;
   /** Valen i Exportera-menyn. Tom lista = ingen meny. */
   meny?: MenyVal[];
+  /** Fler verktyg till vänster om Exportera, t.ex. chattknappen (försök). */
+  verktyg?: ReactNode;
   /** Menyknappen som ikon med etikett för skärmläsare (mobil). */
   ikonmeny?: boolean;
   /** Kort statusmeddelande, t.ex. "Länken är kopierad." Läses upp (role=status). */
@@ -43,7 +45,7 @@ const EXPORTIKON = (
   </svg>
 );
 
-export default function Verktygsrad({ children, meny = [], ikonmeny = false, status = "", spalt = false, statisk = false }: VerktygsradProps): ReactNode {
+export default function Verktygsrad({ children, meny = [], verktyg, ikonmeny = false, status = "", spalt = false, statisk = false }: VerktygsradProps): ReactNode {
   const rullad = useSyncExternalStore(prenumereraRullning, arRullad, () => false);
   return (
     <header
@@ -58,9 +60,14 @@ export default function Verktygsrad({ children, meny = [], ikonmeny = false, sta
           <span aria-hidden="true">←</span>Alla kapitel
         </Lank>
         <div className={s.mitt}>{children}</div>
-        {meny.length > 0 && (
-          <div className={s.meny} data-exportera="">
-            <Meny etikett="Exportera" val={meny} ikon={ikonmeny ? EXPORTIKON : undefined} justera="slut" />
+        {(verktyg || meny.length > 0) && (
+          <div className={s.hoger}>
+            {verktyg}
+            {meny.length > 0 && (
+              <div className={s.meny} data-exportera="">
+                <Meny etikett="Exportera" val={meny} ikon={ikonmeny ? EXPORTIKON : undefined} justera="slut" />
+              </div>
+            )}
           </div>
         )}
       </div>

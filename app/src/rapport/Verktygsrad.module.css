@@ -67,6 +67,14 @@
     min-width: 0;
   }
 
+  /* Verktygen till höger: chattknappen (försök) och Exportera */
+  .hoger {
+    display: flex;
+    align-items: center;
+    gap: var(--rum-2);
+    flex: none;
+  }
+
   .meny {
     position: relative;
     flex: none;

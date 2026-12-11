@@ -1,0 +1,275 @@
+/* Chatt: panelen "Fråga om kapitlet" (försök, december 2026). Samma kortspråk
+   som figurerna (stilguiden 1, princip 9): hårlinjeram, rundade hörn, mjuk
+   skugga och en grön kant överst. Kort nere till höger från 640 px, ark från
+   nederkanten under. Värden ur tema-variablerna; ram, radie och skugga som i
+   figur/Figur.module.css. */
+@layer komponent {
+  .panel {
+    --chatt-radie: 12px;
+    --chatt-ram: #D9D9D2;
+    position: fixed;
+    z-index: 60;
+    right: var(--matt-marginal);
+    bottom: var(--rum-5);
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    inline-size: min(27rem, calc(100vw - 2 * var(--matt-marginal)));
+    block-size: min(42rem, calc(100vh - var(--matt-verktygsrad) - 2 * var(--rum-5)));
+    background: var(--farg-yta);
+    color: var(--farg-black);
+    border: 1px solid var(--chatt-ram);
+    border-radius: var(--chatt-radie);
+    box-shadow: 0 1px 2px rgba(16, 32, 26, 0.07), 0 16px 36px -14px rgba(16, 48, 36, 0.3);
+    font-family: var(--typ-granssnitt-familj);
+    font-size: var(--typ-granssnitt-storlek);
+    line-height: var(--typ-granssnitt-radhojd);
+    animation: in var(--rorelse-kort) ease-out;
+  }
+
+  /* Den gröna kanten överst, innanför hörnen */
+  .panel::before {
+    content: "";
+    position: absolute;
+    inset: -1px -1px auto;
+    block-size: 4px;
+    border-radius: var(--chatt-radie) var(--chatt-radie) 0 0;
+    background: var(--farg-fokus);
+  }
+
+  .huvud {
+    display: flex;
+    align-items: center;
+    gap: var(--rum-3);
+    padding: var(--rum-3) var(--rum-4) var(--rum-2);
+    border-bottom: var(--matt-harlinje) solid var(--farg-harlinje);
+  }
+
+  .rubrik {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    gap: var(--rum-2);
+    margin: 0;
+    font-family: var(--typ-figurtitel-familj);
+    font-size: var(--typ-figurtitel-storlek);
+    line-height: var(--typ-figurtitel-radhojd);
+    font-weight: var(--typ-figurtitel-vikt);
+  }
+
+  .ikon {
+    color: var(--farg-fokus);
+  }
+
+  .stang {
+    flex: none;
+    min-block-size: var(--komponent-ark-stangknapp);
+    margin-right: calc(-1 * var(--rum-3));
+    padding: 0 var(--rum-3);
+    background: none;
+    border: 0;
+    font-family: var(--typ-granssnitt-familj);
+    font-size: var(--typ-granssnitt-storlek);
+    font-weight: var(--typ-granssnitt-viktStark);
+    color: var(--farg-text2);
+    cursor: pointer;
+  }
+
+  .stang:hover {
+    text-decoration: underline;
+    text-decoration-thickness: var(--typ-lank-understrykning);
+    text-underline-offset: var(--typ-lank-avstand);
+  }
+
+  .stang:focus-visible {
+    outline: var(--komponent-fokusring-bredd) solid var(--farg-fokusring);
+    outline-offset: calc(-1 * var(--komponent-fokusring-bredd));
+  }
+
+  .logg {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--rum-4);
+    overflow-y: auto;
+    padding: var(--rum-4);
+  }
+
+  .intro {
+    margin: 0;
+    color: var(--farg-black);
+  }
+
+  .forslag {
+    display: grid;
+    gap: var(--rum-2);
+    margin: var(--rum-4) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .forslagKnapp {
+    inline-size: 100%;
+    min-block-size: var(--komponent-menyknapp-hojd);
+    padding: var(--rum-2) var(--rum-3);
+    background: var(--farg-yta);
+    border: var(--komponent-menyknapp-ram) solid var(--farg-harlinje);
+    border-radius: 8px;
+    font-family: var(--typ-granssnitt-familj);
+    font-size: var(--typ-granssnitt-storlek);
+    line-height: var(--typ-granssnitt-radhojd);
+    font-weight: var(--typ-granssnitt-viktStark);
+    color: var(--farg-fokus);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .forslagKnapp:hover {
+    background: var(--farg-fokusLjus);
+    border-color: var(--farg-fokus);
+  }
+
+  .forslagKnapp:focus-visible {
+    outline: var(--komponent-fokusring-bredd) solid var(--farg-fokusring);
+    outline-offset: var(--komponent-fokusring-avstand);
+  }
+
+  /* Läsarens fråga: till höger i grön ton */
+  .fraga {
+    align-self: flex-end;
+    max-inline-size: 85%;
+    margin: 0;
+    padding: var(--rum-2) var(--rum-3);
+    background: var(--farg-fokusLjus);
+    border-radius: 10px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .svar {
+    max-inline-size: 100%;
+  }
+
+  /* Märkningen som AI-analysens (stilguiden 3.4): versal kicker i farg.fokus */
+  .kicker {
+    margin: 0 0 var(--rum-1);
+    font-family: var(--typ-not-familj);
+    font-size: var(--typ-not-storlek);
+    line-height: var(--typ-not-radhojd);
+    font-weight: var(--typ-not-viktStark);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--farg-fokus);
+  }
+
+  .stycke,
+  .lista {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .stycke {
+    white-space: pre-line;
+  }
+
+  .stycke + .stycke,
+  .stycke + .lista,
+  .lista + .stycke,
+  .lista + .lista {
+    margin-top: var(--typ-styckeavstand);
+  }
+
+  .lista {
+    padding-left: 1.2em;
+  }
+
+  .vantar {
+    margin: 0;
+    color: var(--farg-text2);
+  }
+
+  .not {
+    margin: 0;
+    color: var(--farg-black);
+  }
+
+  .fel {
+    margin: 0;
+    padding: var(--rum-2) var(--rum-3);
+    background: var(--farg-status-rod-botten);
+    color: var(--farg-status-rod-text);
+    border-radius: 8px;
+    font-weight: var(--typ-granssnitt-viktStark);
+  }
+
+  .fragerad {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--rum-2);
+    padding: var(--rum-3) var(--rum-4) var(--rum-4);
+    border-top: var(--matt-harlinje) solid var(--farg-harlinje);
+  }
+
+  .falt {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    box-sizing: border-box;
+    max-block-size: 8em;
+    padding: var(--rum-2) var(--rum-3);
+    background: var(--farg-yta);
+    border: var(--komponent-menyknapp-ram) solid var(--farg-text3);
+    border-radius: 8px;
+    font-family: var(--typ-granssnitt-familj);
+    font-size: var(--typ-granssnitt-storlek);
+    line-height: var(--typ-granssnitt-radhojd);
+    color: var(--farg-black);
+    resize: none;
+  }
+
+  .falt::placeholder {
+    color: var(--farg-text3);
+  }
+
+  .falt:focus-visible {
+    outline: var(--komponent-fokusring-bredd) solid var(--farg-fokusring);
+    outline-offset: var(--komponent-fokusring-avstand);
+  }
+
+  /* Plats för Skicka eller Avbryt, så att fältet inte hoppar */
+  .atgard {
+    flex: none;
+    display: flex;
+    justify-content: flex-end;
+    min-inline-size: 5.5rem;
+  }
+
+  /* Mobil: ark från nederkanten i full bredd */
+  @media (max-width: 639px) {
+    .panel {
+      right: 0;
+      bottom: 0;
+      left: 0;
+      inline-size: auto;
+      block-size: 85vh;
+      border-width: 1px 0 0;
+      border-radius: var(--chatt-radie) var(--chatt-radie) 0 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .panel {
+      animation: none;
+    }
+  }
+
+  @media print {
+    .panel {
+      display: none;
+    }
+  }
+
+  @keyframes in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}

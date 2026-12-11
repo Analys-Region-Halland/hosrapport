@@ -1,0 +1,66 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { tolkaFraga } from "../../server/chatt";
+import type { VyId } from "../data/modell";
+import { normalisera } from "../data/normalisera";
+import { byggDisposition } from "../rapport/ramDisposition";
+import { tolkaRad } from "./klient";
+import { kapitelTillKontext, utanMarkering } from "./kontext";
+import { GRANS } from "./protokoll";
+
+const DATA = fileURLToPath(new URL("../../public/data/", import.meta.url));
+const kapitelfiler = readdirSync(DATA).filter((fil) => fil.endsWith(".json") && fil !== "index.json").sort();
+const vyAv = (fil: string) => fil.split("-")[0] as VyId;
+
+describe("kapitlet som text", () => {
+  for (const fil of kapitelfiler) {
+    it(`${fil}: namn, alla indikatorer med nummer, ingen markering, ryms`, () => {
+      const kap = normalisera(JSON.parse(readFileSync(DATA + fil, "utf8")), vyAv(fil));
+      const text = kapitelTillKontext(kap, vyAv(fil));
+      expect(text).toContain(`Kapitel: ${kap.namn}`);
+      const disp = byggDisposition(kap);
+      for (const ind of [...disp.avsnitt.flatMap((avsnitt) => avsnitt.indikatorer), ...disp.indikatorer]) {
+        expect(text).toContain(`Indikator ${ind.nummer} ${ind.namn}`);
+      }
+      expect(text).not.toContain("[[");
+      expect(text.length).toBeLessThan(GRANS.kontext);
+      if (kap.syntetisk) expect(text).toContain("Exempeldata");
+    });
+  }
+
+  it("begreppsmarkering blir ren text", () => {
+    expect(utanMarkering("Andel [[vardgaranti|inom vårdgarantin]] i dag")).toBe("Andel inom vårdgarantin i dag");
+  });
+});
+
+describe("chattserverns kontroll av frågan", () => {
+  const fraga = (meddelanden: unknown, kontext: unknown = "Kapitel: Test") => tolkaFraga({ kontext, meddelanden });
+
+  it("godtar en fråga och ett samtal som växlar och slutar med läsaren", () => {
+    expect(fraga([{ roll: "user", text: "Hej" }])).toEqual({ kontext: "Kapitel: Test", meddelanden: [{ roll: "user", text: "Hej" }] });
+    const samtal = [{ roll: "user", text: "A" }, { roll: "assistant", text: "B" }, { roll: "user", text: "C" }];
+    expect(typeof fraga(samtal)).toBe("object");
+  });
+
+  it("avvisar fel form, tomma och för långa frågor", () => {
+    expect(tolkaFraga(null)).toBeTypeOf("string");
+    expect(fraga([])).toBeTypeOf("string");
+    expect(fraga([{ roll: "assistant", text: "Hej" }])).toBeTypeOf("string");
+    expect(fraga([{ roll: "user", text: "A" }, { roll: "assistant", text: "B" }])).toBeTypeOf("string");
+    expect(fraga([{ roll: "user", text: "   " }])).toBeTypeOf("string");
+    expect(fraga([{ roll: "user", text: "x".repeat(GRANS.fraga + 1) }])).toBeTypeOf("string");
+    expect(fraga([{ roll: "user", text: "Hej" }], "")).toBeTypeOf("string");
+    expect(fraga([{ roll: "user", text: "Hej" }], "x".repeat(GRANS.kontext + 1))).toBeTypeOf("string");
+    const forLangt = Array.from({ length: GRANS.meddelanden + 1 }, (_, index) => ({ roll: index % 2 ? "assistant" : "user", text: "A" }));
+    expect(fraga(forLangt)).toBeTypeOf("string");
+  });
+});
+
+describe("klientens radtolkning", () => {
+  it("läser händelser och hoppar över tomma rader", () => {
+    expect(tolkaRad('{"typ":"text","text":"Hej"}')).toEqual({ typ: "text", text: "Hej" });
+    expect(tolkaRad("   ")).toBeNull();
+    expect(() => tolkaRad("<html>")).toThrow("Chattservern svarade inte som väntat.");
+  });
+});

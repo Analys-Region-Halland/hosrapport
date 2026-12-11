@@ -1,15 +1,17 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { temaCssPlugin } from "./src/design/tema-css";
+import { chattPlugin } from "./server/chattVite";
 
 // Repo-rotens data/-mapp är ENDA kanoniska källan för hos-data.json.
 // Tidigare fanns en manuellt kopierad dubblett i app/src/data/ — den är borttagen.
 const dataDir = fileURLToPath(new URL("../data", import.meta.url));
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
+const appDir = fileURLToPath(new URL(".", import.meta.url));
 
-export default defineConfig(({ command }) => ({
+export default defineConfig(({ command, mode }) => ({
   // Dev: rot-bas (appen nås på http://localhost:5173/ — ingen /hosrapport/-fälla).
   // Build: /hosrapport/ för GitHub Pages-utlägget. BASE_PATH-miljövariabeln
   // låter deploy-workflowet härleda basen från repo-namnet i stället för att
@@ -27,7 +29,10 @@ export default defineConfig(({ command }) => ({
     __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)),
   },
   // temaCssPlugin exponerar virtual:tema.css (CSS-variablerna ur design/tema.ts).
-  plugins: [react(), temaCssPlugin()],
+  // chattPlugin ger dev-servern /api/chatt (försök, server/chattVite.ts). Nyckeln
+  // läses ur app/.env.local eller miljön och når aldrig webbläsaren: bara
+  // variabler som börjar med VITE_ bakas in i klienten.
+  plugins: [react(), temaCssPlugin(), chattPlugin(loadEnv(mode, appDir, "").ANTHROPIC_API_KEY)],
   resolve: {
     alias: {
       "@data": dataDir,

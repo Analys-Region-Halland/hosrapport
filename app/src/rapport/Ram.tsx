@@ -14,8 +14,11 @@
 // Tillägg i WP10: ramen ger figurerna routerns tillstånd (FigurAdressKontext),
 // och "Kopiera länk till här" tar med figurens läge (v, e) för blocket.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import Chatt from "../chatt/Chatt";
+import { CHATT_URL } from "../chatt/klient";
 import type { KapitelModell } from "../data/modell";
+import Knapp from "../ui/Knapp";
 import { FigurAdressKontext, lankTillBlock } from "../nav/figurlage";
 import { format, STANDARDVY, type Route } from "../nav/route";
 import { useAktivtBlock, aktivtBlock, useLasposition } from "../nav/scroll";
@@ -52,6 +55,11 @@ export default function Ram({ kapitel = null, klar = true, sidnamn = "", egnaLan
   const arKapitel = route.sida === "kapitel" && kapitel !== null && kapitel.id === route.id;
   const disp = useMemo(() => (arKapitel && kapitel ? byggDisposition(kapitel) : null), [arKapitel, kapitel]);
   const { val, status } = useExportMeny(route, arKapitel ? kapitel : null);
+  // Chatten (försök, december 2026): bara på kapitelsidor och bara när en chattserver finns
+  const [chattOppen, setChattOppen] = useState(false);
+  const [chattKnapp, setChattKnapp] = useState<HTMLButtonElement | null>(null);
+  const chattId = useId();
+  const visaChatt = CHATT_URL !== null && arKapitel;
 
   useLasposition(t, klar, arKapitel);
 
@@ -74,11 +82,27 @@ export default function Ram({ kapitel = null, klar = true, sidnamn = "", egnaLan
   const red = route.sida === "kapitel" && route.red === true;
   const ark = disp !== null && bp !== "desktop";
   const delar = disp ? positionsdelar(disp, aktivt) : [{ id: route.sida, text: sidnamn }];
+  const mobil = bp === "mobil";
+  const chattknapp = visaChatt ? (
+    <Knapp
+      typ="meny"
+      ikon={mobil}
+      ref={setChattKnapp}
+      aria-expanded={chattOppen}
+      aria-controls={chattOppen ? chattId : undefined}
+      aria-label={mobil ? "Fråga om kapitlet" : undefined}
+      onClick={() => setChattOppen((oppen) => !oppen)}
+      data-chattknapp=""
+    >
+      <span aria-hidden="true">✦</span>
+      {!mobil && "Fråga"}
+    </Knapp>
+  ) : undefined;
 
   return (
     <div className={s.ram} data-ram="" data-sida={route.sida} data-spalt={spalt || undefined}>
       <a href="#innehall" className={s.hoppa} onClick={hoppa}>Hoppa till innehållet</a>
-      <Verktygsrad meny={val} ikonmeny={bp === "mobil"} status={status} spalt={spalt}>
+      <Verktygsrad meny={val} verktyg={chattknapp} ikonmeny={mobil} status={status} spalt={spalt}>
         <Positionsrad
           delar={delar}
           kort={bp === "mobil"}
@@ -95,6 +119,17 @@ export default function Ram({ kapitel = null, klar = true, sidnamn = "", egnaLan
       </div>
       {ark && kapitel && (
         <Innehall kapitel={kapitel} aktivt={aktivt} variant="ark" oppen={arkOppet} onStang={() => setArkOppet(false)} vy={kapitelVy} red={red} />
+      )}
+      {visaChatt && kapitel && (
+        <Chatt
+          key={`${kapitel.id}:${kapitelVy}`}
+          kapitel={kapitel}
+          vy={kapitelVy}
+          oppen={chattOppen}
+          onStang={() => setChattOppen(false)}
+          ankare={chattKnapp}
+          id={chattId}
+        />
       )}
     </div>
   );

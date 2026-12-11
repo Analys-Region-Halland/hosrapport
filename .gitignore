@@ -24,6 +24,11 @@ _publish/
 node_modules/
 app/dist/
 
+# Hemligheter (chattens API-nyckel i app/.env.local)
+.env
+.env.local
+.env.*.local
+
 # Claude Code (lokala arbetsanteckningar — ej för publika repot)
 memory/
 
