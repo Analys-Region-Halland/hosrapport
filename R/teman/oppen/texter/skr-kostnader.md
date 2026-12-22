@@ -1,5 +1,5 @@
 # kapitel skr-kostnader
-- [kolada-u70020] Vården i Halland kostar mindre än i riket när hänsyn tas till befolkningens behov, 34 371 kronor per invånare mot 36 312, men försprånget har krympt sedan 2022.
+- [kolada-u70020] Vården i Halland kostar mindre än i riket när hänsyn tas till befolkningens behov, 34 371 kronor per invånare mot 36 312, men Halland har gått från plats 1 till plats 8 sedan 2022.
 - [kolada-u79065] Öppenvården på sjukhusen är bland de mest kostnadseffektiva i landet, med näst lägst kostnad per vårdpoäng.
 - [oppen-nettokostnad-lakemedel] Läkemedel på recept kostar mer per invånare än i nästan alla andra regioner, 4 117 kronor mot 3 360 i riket.
 - [kolada-n79176] Var trettonde vårdplats används av patienter som är färdigbehandlade, 7,5 procent mot 4,7 procent i riket, och Halland ligger på plats 19 av 20.
@@ -9,7 +9,7 @@
 Vården i Halland är billigare än väntat utifrån befolkningens behov, och sjukhusen är bland de mest kostnadseffektiva i landet. Kostnaderna anges i löpande priser, så en del av ökningen är inflation.
 
 ### kolada-u70020
-När hänsyn tas till ålder, hälsa och andra skillnader i behov kostar vården i Halland 34 371 kronor per invånare, 1 941 kronor mindre än i riket. År 2022 hade Halland den lägsta kostnaden av alla regioner. Sedan dess har kostnaden ökat mer än i riket, och placeringen är nu 8 av 21.
+När hänsyn tas till ålder, hälsa och andra skillnader i behov kostar vården i Halland 34 371 kronor per invånare, 1 941 kronor mindre än i riket. År 2022 hade Halland den lägsta kostnaden av alla regioner, och nu är placeringen 8 av 21. Avståndet till riket är nästan oförändrat, så det är andra regioner som har fått en lägre kostnad än Halland.
 
 ### kolada-u79065
 Öppenvården på sjukhusen i Halland kostar 69 750 kronor per vårdpoäng, 10,6 procent mindre än i riket. Vårdpoängen, DRG, väger in hur resurskrävande patienterna är, så siffran går att jämföra mellan regionerna. Bara en region är billigare, och Halland har hört till de fem främsta varje år sedan 2017 utom ett.
@@ -90,7 +90,7 @@ Vid hjärtsvikt är vårdtiden 5,4 dagar i Halland, mot 5,7 i riket. Den har leg
 Vid KOL är vårdtiden 4,5 dagar, lika lång som i riket. Halland hade länge kortare vårdtider än de flesta regioner, men 2025 ökade tiden med en halv dag. Antalet patienter är begränsat, så enstaka långa vårdtider kan påverka siffran.
 
 ### vis-vardtid-hoftprotes
-Efter höftprotes stannar patienterna 4,3 dagar på sjukhuset i Halland, mot 3,9 dagar i riket. Halland har legat bland de regioner som har längst vårdtid sedan 2021, trots att tiden minskade 2025, från 4,9 dagar. I riket har vårdtiden blivit kortare nästan varje år sedan 2016, så Halland har mer att vinna på kortare vårdtider här än vid andra sjukdomar.
+Efter höftprotes stannar patienterna 4,3 dagar på sjukhuset i Halland, mot 3,9 dagar i riket. Halland har legat bland de regioner som har längst vårdtid sedan 2021, trots att tiden minskade 2025, från 4,9 dagar. I riket har vårdtiden blivit kortare nästan varje år sedan 2016, så här har Halland mer att vinna på kortare vårdtider än vid hjärtsvikt och KOL.
 
 ### vis-utskr-dagar
 Färdigbehandlade patienter väntar i snitt 2,5 dagar på att lämna sjukhuset i Halland, ungefär som i riket. Tiden har minskat från 3,5 dagar 2023. Kortast är den i Hylte, 2,3 dagar, och längst i Laholm, 2,9 dagar. Halland ligger på plats 12 av 20.

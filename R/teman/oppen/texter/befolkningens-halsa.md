@@ -9,13 +9,13 @@
 Hallänningarna har bättre hälsa och mindre psykisk ohälsa än invånarna i de flesta regioner. Rökningen har halverats sedan 2016, men obesitas har blivit vanligare både här och i landet.
 
 ### oppen-bra-halsa
-Sju av tio hallänningar tycker att deras allmänna hälsa är bra, 71,6 procent mot 69,6 procent i riket. Bara en region ligger högre, och Halland har legat på plats 1 till 3 vid varje mätning sedan 2016. Andelen har ändå minskat från 75 procent sedan 2024, ungefär som i riket.
+Sju av tio hallänningar tycker att deras allmänna hälsa är bra, 71,6 procent mot 69,6 procent i riket. Bara en region ligger högre, och Halland har legat på plats 1 till 3 vid varje mätning sedan 2016. Andelen har ändå minskat från 75 procent sedan 2024, vilket är mer än i riket.
 
 ### oppen-psykiskt-valbefinnande
 De flesta hallänningar mår bra psykiskt, 85,5 procent i den senaste mätningen mot 83,6 procent i riket. Andelen har minskat från 88,3 procent sedan 2020, men riket har minskat lika mycket. Halland ligger på plats 2 av 21, och skillnaden till den främsta regionen är 0,4 procentenheter.
 
 ### oppen-psykisk-pafrestning
-Allvarlig psykisk påfrestning är ovanligare i Halland än i någon annan region, 8,7 procent mot 11 procent i riket. Andelen har ökat i landet sedan 2022, medan den har minskat i Halland sedan 2024. Hallands bättre läge kan påverka hur mycket stöd psykiatrin och primärvården behöver ge.
+Allvarlig psykisk påfrestning är ovanligare i Halland än i någon annan region, 8,7 procent mot 11 procent i riket. Andelen har ökat sedan 2022 både här och i landet, men betydligt mindre i Halland, där den då var 7,9 procent. Hallands bättre läge kan påverka hur mycket stöd psykiatrin och primärvården behöver ge.
 
 ### oppen-obesitas
 Obesitas har blivit vanligare i Halland, från 12,3 procent 2016 till 17 procent i den senaste mätningen. I riket är andelen 17,9 procent, och Halland ligger på plats 2 av 21. Andelen bygger på uppgiven längd och vikt, som ofta blir lite för låg, så den verkliga nivån kan vara högre.
@@ -48,7 +48,7 @@ Nästan tre av fyra äldre i Halland vaccinerade sig mot influensa säsongen som
 Cellprover upptäcker cellförändringar innan de blir cancer. I Halland har 96 procent av kvinnorna mellan 23 och 70 år ett aktuellt prov, mot 88 procent i riket, och Halland ligger på plats 2 av 21. Andelen har ökat med 12,2 procentenheter sedan 2023, men en del av ökningen kan bero på att uppföljningen har ändrats.
 
 ### oppen-cellprov-deltagande
-När kvinnor i Halland får en kallelse till cellprov lämnar åtta av tio ett prov inom ett år, mot 69 procent i riket. Halland har legat på plats 1 till 3 varje år sedan 2020, bland de främsta i landet. Att så många kommer förklarar en stor del av den höga täckningen.
+När kvinnor i Halland får en kallelse till cellprov lämnar åtta av tio ett prov inom ett år, mot 69 procent i riket. Halland har legat på plats 1 till 3 varje år sedan 2020, bland de främsta i landet. Att så många kommer bidrar till den höga täckningen.
 
 ## avsnitt halsa-tander
 De vuxna i Halland har god tandhälsa, med regelbundna undersökningar och många egna tänder i hög ålder. För barn och unga är läget sämre än i riket, och bland 19-åringarna har det blivit tydligt sämre sedan 2016.
@@ -60,7 +60,7 @@ Fyra av fem sexåringar i Halland är fria från karies, 81,5 procent mot 82,8 p
 Bland 19-åringar i Halland är det allt färre som är fria från karies mellan tänderna, 60,5 procent 2025 mot 68,9 procent 2016. I riket är andelen 66,4 procent och nästan oförändrad. Halland har gått från plats 2 till plats 18 av 21, så orsakerna behöver ses över.
 
 ### vis-tand-undersokning
-Vuxna hallänningar undersöker tänderna oftare än invånarna i de flesta regioner, 69,5 per 100 invånare de senaste två åren mot 67,3 i riket. Antalet har minskat från 77 sedan 2016, i samma takt som i riket. Halland låg länge främst i landet och ligger nu på plats 4 av 21.
+Vuxna hallänningar undersöker tänderna oftare än invånarna i de flesta regioner, 69,5 per 100 invånare de senaste två åren mot 67,3 i riket. Antalet har minskat från 77 sedan 2016, något mer än i riket. Halland låg länge främst i landet och ligger nu på plats 4 av 21.
 
 ### vis-tand-aldre
 Hallänningar mellan 80 och 89 år har i median 23 egna tänder, lika många som i riket. Antalet har ökat med två sedan 2016. Att fler behåller sina egna tänder högt upp i åldern gör också att fler behöver tandvård.

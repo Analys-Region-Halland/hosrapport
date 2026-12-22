@@ -27,7 +27,7 @@ Regionens anställda är sällan sjuka jämfört med andra regioner, och de lån
 De anställda i Region Halland var borta på grund av sjukdom 5,4 procent av arbetstiden 2025, mot 6,2 procent i riket. Sjukfrånvaron har minskat varje år sedan toppen 2022 och är nästan tillbaka på samma nivå som före pandemin. Halland ligger på plats 3 av 20.
 
 ### oppen-sjukfranvaro-lang
-En dryg tredjedel av sjukfrånvaron är sjukfall som är längre än 59 dagar, 36,8 procent i Halland mot 46,6 procent i riket. Bara två regioner har en lägre andel. Andelen har minskat från 48,4 procent sedan 2016, vilket talar för att fler kommer tillbaka i arbete snabbare.
+En dryg tredjedel av sjukfrånvaron är sjukfall som är längre än 59 dagar, 36,8 procent i Halland mot 46,6 procent i riket. Bara två regioner har en lägre andel. Andelen var 48,4 procent 2016 och sjönk kraftigt under pandemin, när de korta sjukfallen blev fler, och den har legat kvar på en lägre nivå sedan dess.
 
 ### oppen-personal-avgangna
 Under 2025 slutade 8,5 procent av de tillsvidareanställda i regionen, ungefär som i riket med 8,2 procent. Andelen var högst 2022 och har sedan sjunkit under två år innan den ökade igen. Halland ligger på plats 11 av 21.
@@ -42,7 +42,7 @@ Halland har få vårdplatser, både i den somatiska vården och i psykiatrin, oc
 Den somatiska vården i Halland har 1,24 vårdplatser per 1 000 invånare, mot 1,51 i riket. Halland har legat på plats 18 till 21 varje år sedan 2016. Antalet ökade något 2025, för första gången på länge, medan det har varit ungefär oförändrat i riket sedan 2022.
 
 ### oppen-vardplatser-psykiatri
-Psykiatrin i Halland har 0,26 vårdplatser per 1 000 invånare, mot 0,38 i riket. Antalet har varit nästan oförändrat sedan 2016, medan riket har minskat från 0,43. Med överbeläggningarna som ökat de senaste åren märks det tydligare att platserna är få.
+Psykiatrin i Halland har 0,26 vårdplatser per 1 000 invånare, mot 0,38 i riket. Antalet har varit nästan oförändrat sedan 2016, medan riket har minskat från 0,43. De tre regioner som har flest platser har minst 0,48 per 1 000 invånare, så skillnaderna i landet är stora.
 
 ### oppen-vardplatser-riktvarde
 Socialstyrelsen har satt ett riktvärde för hur många vårdplatser varje region behöver till 2026. Halland saknar 4,5 procent av platserna, mot 7,6 procent i riket, och ligger på plats 6 av 21. Trots att Halland har få platser per invånare är avståndet till riktvärdet alltså mindre än i de flesta regioner.
@@ -57,7 +57,7 @@ Hallänningarna hade 39 787 vårddagar per 100 000 invånare i den somatiska vå
 I psykiatrin hade hallänningarna 8 839 vårddagar per 100 000 invånare 2025, mot 12 607 i riket. Riket har minskat från 16 236 sedan 2016, medan Halland har varierat utan tydlig riktning. Halland ligger på plats 18 av 21, i linje med att vårdplatserna är få.
 
 ## avsnitt resurs-besok
-Hallänningarna besöker läkare oftare än invånarna i de flesta regioner, framför allt i primärvården. Det hänger ihop med att Halland har många vårdcentraler och få vårdplatser på sjukhusen.
+Hallänningarna besöker läkare oftare än invånarna i de flesta regioner, framför allt i primärvården. Det kan hänga ihop med att Halland har många vårdcentraler och få vårdplatser på sjukhusen.
 
 ### oppen-lakarbesok
 Hallänningarna gör 2 446 läkarbesök per 1 000 invånare och år, mot 2 339 i riket. Halland har legat på plats 4 eller 5 varje år sedan 2016. Antalet har ännu inte återgått till nivån före pandemin, i likhet med riket.
@@ -84,7 +84,7 @@ Sex av tio operationer i Halland görs i dagkirurgi, 58,5 procent mot 60,9 proce
 Höftprotesoperationerna har ökat kraftigt sedan pandemin, till 221,8 per 100 000 invånare 2025 mot 139,8 år 2021. I riket är det 210,2. Fler operationer behövs för att korta köerna som växte under pandemin, och kön till höftprotes blev också kortare det senaste året.
 
 ### vis-opfrek-kna
-Knäprotesoperationerna är nästan flest i landet, 229,2 per 100 000 invånare 2025, mot 196,1 i riket. Halland har legat på plats 1 till 3 varje år sedan 2022, efter att antalet nästan fördubblades på två år. Köerna har ändå vuxit, vilket tyder på att behovet har varit större än antalet operationer.
+Knäprotesoperationerna är nästan flest i landet, 229,2 per 100 000 invånare 2025, mot 196,1 i riket. Halland har legat på plats 1 till 3 varje år sedan 2022, efter att antalet nästan fördubblades på två år. Köerna är ändå längre än före pandemin, vilket tyder på att behovet har varit större än antalet operationer.
 
 ### vis-opfrek-starr
 Gråstarrsoperationerna minskade tydligt 2025, till 12,2 per 1 000 invånare, mot 14,7 i riket. Halland gick från plats 3 år 2016 till plats 19 av 21. Samtidigt har köerna till operationen vuxit, så den lägre siffran ser ut att bero på att färre blir opererade, inte på att färre behöver det.
