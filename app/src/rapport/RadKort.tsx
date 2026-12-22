@@ -81,6 +81,8 @@ export default function RadKort({ kpi, nummer, avsnitt, status, utv, vy, ankare,
   const per = (iso: string) => period(iso, vy, "kort");
   const fmt = (v: number) => varde(v, kpi.format);
   const harPlats = utv.platser.length > 1;
+  // Enheten efter talet ("per 1 000 invånare"); det som redan står i talet (% och kr) upprepas inte
+  const enhet = kpi.enhetText?.replace(/^(procent|kronor)\b ?/, "");
   const enhetsord = kpi.format.enhet === "procent" ? " procentenheter" : "";
 
   const grafB = harPlats ? Math.floor((bredd - 32 - 28) / 2) : bredd - 32;
@@ -98,7 +100,7 @@ export default function RadKort({ kpi, nummer, avsnitt, status, utv, vy, ankare,
       <div className={s.siffror}>
         {utv.senaste && (
           <div>
-            <p className={s.stort}>{fmt(utv.senaste.varde)}</p>
+            <p className={s.stort}>{fmt(utv.senaste.varde)}{enhet && <span className={s.av}> {enhet}</span>}</p>
             <p className={s.under}>
               Halland {per(utv.senaste.period)}
               {utv.forandring !== null && utv.foreg && (

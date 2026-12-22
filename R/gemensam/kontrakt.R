@@ -27,6 +27,30 @@ KONTRAKT_ENHET  <- c("procent", "minuter", "antal")
 }
 .kontrakt_radantal <- function(x) if (is.data.frame(x)) nrow(x) else length(x)
 
+# Öppna data (R/gemensam/regional-kpi.R): regionernas serier, enheterna under
+# regionen, noterna och källväljaren. Serierna måste vara lika långa som
+# perioderna och skyddade med I(), annars läser frontend fel värde på fel period.
+.kontrakt_oppen <- function(k, kp, lagg) {
+  skyddad <- function(x) inherits(x, "AsIs") || is.list(x)
+  under <- k[["under"]]   # inte k$under, som annars träffar undernivaer
+  if (!is.null(k$regioner)) {
+    n <- length(k$regioner$perioder)
+    if (n < 1 || !skyddad(k$regioner$perioder)) lagg(kp, ".regioner.perioder är tom eller oskyddad (auto_unbox-risk)")
+    serier <- c(k$regioner$serier, if (!is.null(k$regioner$riket)) list(riket = k$regioner$riket), under$serier)
+    if (is.null(names(serier)) || any(!nzchar(names(serier)))) lagg(kp, ".regioner.serier saknar namn")
+    for (id in names(serier)) {
+      if (length(serier[[id]]) != n) lagg(kp, ".regioner.", id, " har ", length(serier[[id]]), " värden men ", n, " perioder")
+      if (!skyddad(serier[[id]])) lagg(kp, ".regioner.", id, " är oskyddad (auto_unbox-risk)")
+    }
+  }
+  if (!is.null(under) && (is.null(k$regioner) || !.kontrakt_skalar(under$niva))) lagg(kp, ".under saknar regioner eller niva")
+  if (!is.null(k$format)) for (f in c("enhet", "decimaler", "etikett")) if (!.kontrakt_skalar(k$format[[f]])) lagg(kp, ".format.", f, " saknas/NA")
+  if (!is.null(k$noter)) {
+    if (!is.list(k$noter)) lagg(kp, ".noter är inte en lista (auto_unbox-risk)")
+    else for (n in k$noter) if (!.kontrakt_skalar(n$typ) || !.kontrakt_skalar(n$text)) lagg(kp, ".noter saknar typ eller text")
+  }
+}
+
 validera_kontrakt <- function(res) {
   fel <- character()
   lagg <- function(...) fel <<- c(fel, paste0(...))
@@ -97,7 +121,17 @@ validera_kontrakt <- function(res) {
               okanda <- setdiff(unlist(d$kpi_ids), kpi_id_set)
               if (length(okanda)) lagg(dp, ".kpi_ids refererar okända KPI:er: ", paste(okanda, collapse = ", "))
             }
+            # dek (valfritt): avsnittets skrivna inledning ur textbanken
+            if (!is.null(d$dek) && !.kontrakt_skalar(d$dek)) lagg(dp, ".dek är inte en text")
           }
+        }
+      }
+
+      # huvudpunkter (valfritt): Det viktigaste, skrivna punkter som pekar på ett mått
+      if (!is.null(s$huvudpunkter)) {
+        if (!is.list(s$huvudpunkter) || length(s$huvudpunkter) > 6) lagg(sp, ".huvudpunkter ska vara en lista med högst sex")
+        for (p in s$huvudpunkter) {
+          for (f in c("text", "kpi_id", "ton")) if (!.kontrakt_skalar(p[[f]])) lagg(sp, ".huvudpunkter saknar ", f)
         }
       }
 
@@ -143,6 +177,38 @@ validera_kontrakt <- function(res) {
               if (!is.null(ff$kalla) && !.kontrakt_skalar(ff$kalla$namn))
                 lagg(fp, ".faktorer[", fi, "].kalla.namn saknas/NA")
             }
+          }
+        }
+
+        .kontrakt_oppen(k, kp, lagg)
+
+        # vy och upplosningar (valfritt): måttets egen period när den inte är
+        # kapitlets, och de kortare perioder läsaren kan byta till i figuren.
+        # Varje upplösning måste finnas i den periodens fil för samma kapitel.
+        if (!is.null(k$vy) && !(k$vy %in% KONTRAKT_VYER)) lagg(kp, ".vy ogiltig: ", k$vy)
+        if (!is.null(k$upplosningar)) {
+          if (!is.list(k$upplosningar)) lagg(kp, ".upplosningar är inte en lista (auto_unbox-risk)")
+          else for (u in k$upplosningar) {
+            for (f in c("vy", "id", "till")) if (!.kontrakt_skalar(u[[f]])) lagg(kp, ".upplosningar saknar ", f)
+            fil <- Find(function(x) x$id == s$id, res[[u$vy]]$sektioner)
+            if (!any(vapply(fil$kpier, function(x) identical(x$id, u$id), TRUE))) lagg(kp, ".upplosningar: ", u$id, " saknas i ", u$vy)
+          }
+        }
+
+        # varianter (valfritt): källväljaren. Standardvalet är indikatorn själv,
+        # övriga val bär en egen indikator.
+        if (!is.null(k$varianter)) {
+          vp <- paste0(kp, ".varianter")
+          for (f in c("etikett", "standard", "om")) if (!.kontrakt_skalar(k$varianter[[f]])) lagg(vp, ".", f, " saknas/NA")
+          if (!is.list(k$varianter$val) || length(k$varianter$val) < 2) lagg(vp, ".val har färre än två val")
+          val_id <- vapply(k$varianter$val, function(x) x$id %||% "", character(1))
+          if (!(k$varianter$standard %in% val_id)) lagg(vp, ".standard finns inte bland valen")
+          for (x in k$varianter$val) {
+            if (!.kontrakt_skalar(x$etikett)) lagg(vp, ".", x$id, ".etikett saknas/NA")
+            if (x$id == k$varianter$standard) next
+            if (is.null(x$kpi)) { lagg(vp, ".", x$id, " saknar kpi"); next }
+            for (f in krav_kpi) if (!.kontrakt_skalar(x$kpi[[f]])) lagg(vp, ".", x$id, ".", f, " saknas/NA")
+            .kontrakt_oppen(x$kpi, paste0(vp, ".", x$id), lagg)
           }
         }
 

@@ -10,8 +10,8 @@
 //                       spalterna (bredvid sista kapitlet när de är udda)
 // Ingen punkt står två gånger: kapitlets punkter är de som inte redan valts
 // till Det viktigaste. Mål: högst tre skärmhöjder i 1440 × 900.
-// Statusmätaren och summeringen är startsidans (start/Statusmatare.tsx och
-// start/startModell.ts, WP11), med manifestets räkning per kapitel.
+// Statusrutan är startsidans (start/Statusruta.tsx), räknad ur kapitlets lista
+// (start/statusIndikatorer.ts), så att den följer tidsläget.
 
 import { useMemo, type ReactNode } from "react";
 import type { KapitelModell, VyId } from "../data/modell";
@@ -19,9 +19,10 @@ import Lank from "../nav/Lank";
 import { KAPITELBLOCK } from "../nav/route";
 import DetViktigaste, { PunktLista, type ViktigPunkt } from "./DetViktigaste";
 import Statusruta from "../start/Statusruta";
-import { statusIndikatorer } from "../start/statusIndikatorer";
-import { forstaMeningen, summeraStatus } from "../start/startModell";
+import { raknaLista, statusIndikatorer } from "../start/statusIndikatorer";
+import { forstaMeningen } from "../start/startModell";
 import { kapitelPunkter, nummerFor, valjOverKapitel } from "./huvudpunkter";
+import { senasteIKapitlen } from "./tidslage";
 import Masthead from "./Masthead";
 import Uppdatering from "../ui/Uppdatering";
 import { uppdateringsFalt, useManifestVy } from "./publicering";
@@ -32,6 +33,8 @@ import s from "./Sammanfattning.module.css";
 export interface SammanfattningProps {
   kapitel: KapitelModell[];
   vy: VyId;
+  /** Väljaren År eller Senaste månad (rapport/Tidsval), som gäller hela rapporten. */
+  tidsval?: ReactNode;
 }
 
 const KICKER = "Hälso- och sjukvården i Halland";
@@ -39,10 +42,11 @@ const DEK = "Läget i rapportens kapitel, med det viktigaste först. Indikatorer
 /** Punkter per kapitel under Det viktigaste (stilguiden 4.2: två till tre). Två, så att sidan ryms på tre skärmhöjder. */
 const PER_KAPITEL = 2;
 
-export default function Sammanfattning({ kapitel, vy }: SammanfattningProps): ReactNode {
+export default function Sammanfattning({ kapitel, vy, tidsval }: SammanfattningProps): ReactNode {
   const manifest = useManifestVy(vy);
-  // Statusräkningen per kapitel ur manifestet, summerad som på startsidan
-  const status = (id: string) => summeraStatus([manifest?.sektioner.find((x) => x?.id === id)?.status]);
+  // Statusen räknas ur kapitlets egen lista: samma tal som manifestets för året,
+  // och det enda som finns för Senaste månad
+  const listor = useMemo(() => kapitel.map((kap) => statusIndikatorer(kap, kap.vy ?? vy)), [kapitel, vy]);
   const valda = useMemo(() => valjOverKapitel(kapitel), [kapitel]);
   const nummer = useMemo(() => kapitel.map((k) => nummerFor(k)), [kapitel]);
 
@@ -54,7 +58,7 @@ export default function Sammanfattning({ kapitel, vy }: SammanfattningProps): Re
     return {
       text,
       lank: {
-        till: { sida: "kapitel", id: kap.id, vy, i: kpiId },
+        till: { sida: "kapitel", id: kap.id, vy: kap.vy ?? vy, i: kpiId },
         text: iKapitlet ? `se ${nr}` : `se ${nr} i kapitel ${kapIndex + 1}`,
         ...(namn ? { namn } : {}),
       },
@@ -66,7 +70,9 @@ export default function Sammanfattning({ kapitel, vy }: SammanfattningProps): Re
   return (
     <article className={s.sida} data-sammanfattning="">
       <Masthead kicker={KICKER} titel="Sammanfattning" dek={DEK}
-        uppdatering={<Uppdatering falt={uppdateringsFalt(manifest)} />} />
+        uppdatering={<Uppdatering falt={uppdateringsFalt(manifest, false, undefined, senasteIKapitlen(kapitel))} />}>
+        {tidsval}
+      </Masthead>
 
       <DetViktigaste punkter={viktigast} blockId={KAPITELBLOCK.viktigast} />
 
@@ -85,11 +91,11 @@ export default function Sammanfattning({ kapitel, vy }: SammanfattningProps): Re
               </h2>
               {forsta && <p className={`${t.granssnitt} ${s.dek}`}>{forsta}</p>}
               <div className={s.statusruta}>
-                <Statusruta status={status(k.id)} indikatorer={statusIndikatorer(k, vy)} />
+                <Statusruta status={raknaLista(listor[i])} indikatorer={listor[i]} av={k.kpier.some((kpi) => kpi.tillagg) ? k.kpier.length : undefined} />
               </div>
               <PunktLista punkter={egna} />
               <p className={t.granssnitt}>
-                <Lank till={{ sida: "kapitel", id: k.id, vy }} className={t.lank} data-las-kapitlet="">
+                <Lank till={{ sida: "kapitel", id: k.id, vy: k.vy ?? vy }} className={t.lank} data-las-kapitlet="">
                   Läs kapitlet<span className="visuellt-dold">{` ${k.namn}`}</span>
                 </Lank>
               </p>
@@ -101,7 +107,8 @@ export default function Sammanfattning({ kapitel, vy }: SammanfattningProps): Re
         <section className={s.post} aria-labelledby="sammanfattning-om" data-om-statistiken="">
           <h2 id="sammanfattning-om" className={t.avsnittsrubrik}>Om statistiken</h2>
           <p className={`${t.granssnitt} ${s.dek}`}>
-            Metod, begrepp och källor står sist i varje kapitel.{" "}
+            Statusen räknar SKR-rapportens egna indikatorer, inte de öppna mått som har lagts till i kapitlen. Metod, begrepp och
+            källor står sist i varje kapitel.{" "}
             <Lank till={{ sida: "begrepp" }} className={t.lank}>Begreppslistan</Lank> förklarar orden och{" "}
             <Lank till={{ sida: "las" }} className={t.lank}>Så läser du rapporten</Lank> beskriver hur rapporten är uppbyggd.
           </p>

@@ -1,0 +1,30 @@
+/* Figurval: raderna med val mellan figurens titel och plotytan, Period
+   (Periodval) och Källa (Kallval). Etiketterna är lika breda, så att knapparna
+   står i linje när båda raderna finns. */
+@layer komponent {
+  .rad {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--rum-3);
+    row-gap: var(--rum-2);
+  }
+
+  .etikett {
+    min-inline-size: 3.5em;
+    font-family: var(--typ-granssnitt-familj);
+    font-size: var(--typ-granssnitt-storlek);
+    line-height: var(--typ-granssnitt-radhojd);
+    font-weight: var(--typ-granssnitt-viktStark);
+    color: var(--farg-black);
+  }
+
+  .hint {
+    flex: 1 1 14rem;
+    font-family: var(--typ-not-familj);
+    font-size: var(--typ-not-storlek);
+    line-height: var(--typ-not-radhojd);
+    color: var(--farg-black);
+    text-wrap: pretty;
+  }
+}

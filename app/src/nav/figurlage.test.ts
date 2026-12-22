@@ -2,7 +2,7 @@
 // ("Kopiera länk") och läspositionen som tar med blockets läge.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { anmalFigurlage, figurlage, lankTillBlock } from "./figurlage";
+import { anmalFigurlage, figurlage, lankTillBlock, type Figurlage } from "./figurlage";
 import { format, parse, type Route } from "./route";
 import { LASPOSITION_FORDROJNING, skapaRouter, type Plats } from "./useRoute";
 
@@ -33,6 +33,17 @@ describe("Kopiera länk: adressen till blocket läsaren står vid", () => {
     expect(format(till)).toBe(`${KAP}&i=vantetid&v=enheter&e=halmstad&red=1`);
     // Och länken öppnar samma läge
     expect(parse(format(till))).toMatchObject({ i: "vantetid", v: "enheter", e: "halmstad" });
+  });
+
+  it("tar med perioden läsaren har valt i figuren, skild från kapitlets vy", () => {
+    const lage: Figurlage = {};
+    lage.p = "manad";
+    lage.v = "rang";
+    anmalFigurlage("vantetid", lage);
+    const till = lankTillBlock({ sida: "kapitel", id: "skr-tillganglighet", vy: "ar" }, "vantetid");
+    expect(format(till)).toBe("#/kapitel/skr-tillganglighet?vy=ar&i=vantetid&p=manad&v=rang");
+    expect(parse(format(till))).toEqual(till);
+    expect(parse("#/kapitel/skr-tillganglighet?vy=ar&i=vantetid&p=timme")).not.toHaveProperty("p");
   });
 
   it("en figur i förval och block utan figur ger bara i", () => {

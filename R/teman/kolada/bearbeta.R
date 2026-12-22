@@ -16,6 +16,7 @@
 
 source("R/teman/kolada/kallor.R")
 source("R/teman/kolada/indikatorfakta.R")
+source("R/gemensam/analysmotor.R")
 
 bearbeta_kolada <- function() {
   fil <- kolada_tema$datakalla
@@ -32,6 +33,8 @@ bearbeta_kolada <- function() {
   # Totalvärden (kön = T), begränsade tidsserier, utan saknade värden
   dat <- kol$data |>
     filter(kon == "T", !is.na(varde), ar >= kolada_tema$min_ar)
+  # Kända fel i källan (KOLADA_KANDA_FEL i config.R): året visas inte för någon region
+  for (fel in KOLADA_KANDA_FEL) dat <- dat |> filter(!(kpi == fel$kpi & ar == fel$ar))
 
   riktning_for <- function(kpi_id) {
     if (kpi_id %in% kolada_tema$riktning_lag) "lag"
@@ -159,94 +162,19 @@ bearbeta_kolada <- function() {
     # Status föregående år — underlag för utvecklingsbedömning i del/sektion
     status_fg <- if (length(signaler) >= 2) signaler[length(signaler) - 1] else status
 
-    # Analystext: position och nivå, målsättning, utveckling, relativt läge.
-    # Ordningen är fast och målet för ranking-KPI:er är en placering bland de
-    # tre främsta regionerna ("topp 3"). Inga em-streck i den genererade texten.
-    fmt_v <- function(x) format(round(x, dec), big.mark = " ", decimal.mark = ",",
-                                trim = TRUE, scientific = FALSE)
-    suffix <- if (enhet == "procent") " procent" else ""
+    # Den beräknade analystexten (R/gemensam/analysmotor.R). De skrivna texterna
+    # läggs på i slutet av bearbetningen (R/gemensam/textbank.R).
 
     # Utvecklingsfönster: upp till ~5 år bakåt
-    i0 <- max(1, nrow(d_fokus) - 5)
-    v0 <- d_fokus$varde[i0]; ar0 <- d_fokus$ar[i0]
-
-    analystext <- if (riktning == "neutral") {
-      # Neutralt mått: nivå, utveckling, konstaterande om utebliven målriktning.
-      utv <- if (nrow(d_fokus) >= 4) {
-        rel <- abs(senaste_val - v0) / max(abs(v0), 1e-9)
-        if (rel < 0.03) paste0(" Nivån har varit i huvudsak stabil sedan ", ar0, ".")
-        else paste0(" Sedan ", ar0, " har nivån ",
-                    if (senaste_val > v0) "ökat" else "minskat",
-                    " från ", fmt_v(v0), " till ", fmt_v(senaste_val), ".")
-      } else ""
-      paste0(namn, " ligger på ", fmt_v(senaste_val), suffix, " (", senaste_ar, ").",
-             utv, " Måttet är ett volym- eller strukturmått utan målriktning och färgsätts därför inte.")
-    } else {
-      r <- senaste_rk$rank; m <- senaste_rk$n
-
-      # 1. Position och nivå: fastställ Hallands faktiska värde och placering.
-      nulage <- paste0("Region Halland redovisar ett utfall på ",
-                       fmt_v(senaste_val), suffix, " (", senaste_ar, ")",
-                       " och placerar sig på plats ", r, " av ", m,
-                       " bland regionerna.")
-
-      # 2. Målsättning: målet är en placering bland de tre främsta (topp 3).
-      #    Grön möter målet, gul ligger strax under, röd ligger under målet.
-      mal_txt <- if (status == "gron") {
-        " Placeringen möter målsättningen om en plats bland de tre främsta regionerna."
-      } else if (status == "gul") {
-        paste0(" Resultatet ligger strax under målsättningen om en plats bland de tre",
-               " främsta: regionen står utanför topp 3 men håller sig i det övre skiktet.")
-      } else {
-        " Resultatet ligger under målsättningen om en plats bland de tre främsta regionerna."
-      }
-
-      # 3. Utveckling i utfallet över fönstret (förbättring = rätt riktning).
-      #    Obligatorisk del: produceras så snart minst två mätningar finns
-      #    (första-till-senaste-jämförelse), oavsett periodens längd.
-      utv_txt <- if (nrow(d_fokus) >= 2) {
-        f <- if (riktning == "lag") v0 - senaste_val else senaste_val - v0
-        rel <- abs(f) / max(abs(v0), 1e-9)
-        if (rel < 0.03) paste0(" Nivån har varit i huvudsak stabil sedan ", ar0, ".")
-        else if (f > 0) paste0(" Sedan ", ar0, " har utfallet förbättrats, från ",
-                               fmt_v(v0), " till ", fmt_v(senaste_val), ".")
-        else paste0(" Sedan ", ar0, " har utfallet försämrats, från ",
-                    fmt_v(v0), " till ", fmt_v(senaste_val), ".")
-      } else ""
-
-      # 4a. Ranking-utveckling: nämns bara vid tydlig förflyttning (minst 2 platser).
-      pos_txt <- {
-        i0r <- max(1, length(rank_per_ar) - 5)
-        r0 <- rank_per_ar[[i0r]]$rank
-        if (!is.null(r0) && length(rank_per_ar) >= 4) {
-          d_r <- r0 - r
-          if (d_r >= 2) paste0(" Placeringen bland regionerna har samtidigt stärkts, från plats ",
-                               r0, " till plats ", r, ".")
-          else if (d_r <= -2) paste0(" Placeringen bland regionerna har samtidigt försvagats, från plats ",
-                                     r0, " till plats ", r, ".")
-          else ""
-        } else ""
-      }
-
-      # 4b. Relation till rikssnittet (riktningsmedveten: bättre eller sämre).
-      riket_txt <- if (is.na(riket_senaste)) "" else {
-        diff <- senaste_val - riket_senaste
-        battre <- if (riktning == "lag") diff < 0 else diff > 0
-        if (abs(diff) < 0.01 * max(abs(riket_senaste), 1e-9)) {
-          paste0(" Sett till riket ligger regionen i paritet med rikssnittet på ",
-                 fmt_v(riket_senaste), suffix, ".")
-        } else if (battre) {
-          paste0(" Sett till riket står sig regionen bättre än rikssnittet på ",
-                 fmt_v(riket_senaste), suffix, ".")
-        } else {
-          paste0(" Sett till riket står sig regionen sämre än rikssnittet på ",
-                 fmt_v(riket_senaste), suffix, ".")
-        }
-      }
-
-      # Sammansättning: position och nivå, mål, utveckling, relativt läge.
-      paste0(nulage, mal_txt, utv_txt, pos_txt, riket_txt)
-    }
+    # (i analys_beraknad), och riket samma år som Hallands senaste värde
+    varden_nu <- d$varde[d$ar == senaste_ar & d$region_id != riket]
+    analystext <- analys_beraknad(
+      riktning, "ar",
+      data.frame(period = as.Date(paste0(d_fokus$ar, "-01-01")), varde = d_fokus$varde),
+      rank_per_ar,
+      riket = d_riket$varde[d_riket$ar == senaste_ar][1],
+      tredje = if (riktning == "neutral") NA_real_ else sort(varden_nu, decreasing = riktning == "hog")[3],
+      dec = dec, suffix = kolada_suffix(meta$title, enhet == "procent"))
 
     kpi_obj <- list(
       id          = paste0("kolada-", tolower(kpi_id)),
@@ -285,6 +213,8 @@ bearbeta_kolada <- function() {
     # Faktablocket (om indikatorn + påverkansfaktorer), när det finns.
     fakta <- indikatorfakta_for(kpi_id)
     if (!is.null(fakta)) kpi_obj$fakta <- fakta
+    not <- KOLADA_NOTER[[kpi_id]]
+    if (!is.null(not)) kpi_obj$noter <- list(list(typ = "fotnot", text = not))
     kpi_obj
   }
 

@@ -1,0 +1,100 @@
+/* Kallval: källväljaren mellan figurens titel och plotytan. Förklaringen är en
+   ruta med samma tonade botten som figurens fot. */
+@layer komponent {
+  .kallval {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--rum-3);
+  }
+
+  .beskrivning {
+    font-family: var(--typ-not-familj);
+    font-size: var(--typ-not-storlek);
+    line-height: var(--typ-not-radhojd);
+    font-weight: var(--typ-not-viktStark);
+    color: var(--farg-fokus);
+  }
+
+  .info {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-block-size: 32px;
+    margin: 0;
+    margin-inline-start: auto;
+    padding-inline: 10px 12px;
+    background: var(--farg-yta);
+    border: 1px solid #CFCFC7;
+    border-radius: 8px;
+    font-family: var(--typ-not-familj);
+    font-size: var(--typ-not-storlek);
+    line-height: var(--typ-not-radhojd);
+    font-weight: var(--typ-not-viktStark);
+    color: var(--farg-black);
+    cursor: pointer;
+  }
+  .info::before {
+    content: "";
+    inline-size: 15px;
+    block-size: 15px;
+    flex: none;
+    background: var(--farg-fokus);
+    mask: var(--infoikon) center / contain no-repeat;
+    --infoikon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6.25'/%3E%3Cpath d='M8 7.25v4M8 4.75v.01'/%3E%3C/svg%3E");
+  }
+  .info:hover,
+  .info[aria-expanded="true"] { border-color: var(--farg-black); }
+  .info:focus-visible {
+    outline: var(--komponent-fokusring-bredd) solid var(--farg-fokusring);
+    outline-offset: var(--komponent-fokusring-avstand);
+  }
+
+  .panel {
+    padding: var(--rum-3) var(--rum-4);
+    background: #F6F6F2;
+    border: 1px solid #E6E6E0;
+    border-radius: 10px;
+  }
+  .panel[hidden] { display: none; }
+
+  .om {
+    max-inline-size: 46em;
+    margin: 0;
+    font-family: var(--typ-granssnitt-familj);
+    font-size: var(--typ-granssnitt-storlek);
+    line-height: var(--typ-granssnitt-radhojd);
+    color: var(--farg-black);
+  }
+
+  .tabellyta { overflow-x: auto; margin-block: var(--rum-3); }
+  .tabell {
+    border-collapse: collapse;
+    font-family: var(--typ-granssnitt-familj);
+    font-size: var(--typ-granssnitt-storlek);
+    line-height: var(--typ-granssnitt-radhojd);
+    color: var(--farg-black);
+  }
+  .tabell th,
+  .tabell td {
+    padding: 6px var(--rum-5) 6px 0;
+    text-align: start;
+    font-weight: inherit;
+    border-block-end: 1px solid #E0E0D9;
+    white-space: nowrap;
+  }
+  .tabell thead th { font-weight: var(--typ-granssnitt-viktStark); border-block-end-color: #BDBDB5; }
+  .tabell tbody tr:last-child > * { border-block-end: 0; }
+  .tabell .tal { text-align: end; font-variant-numeric: tabular-nums; }
+  .tabell [data-vald] > * { font-weight: var(--typ-granssnitt-viktStark); color: var(--farg-fokus); }
+  .period { font-weight: var(--typ-granssnitt-vikt); color: var(--farg-text2); }
+
+  @media (max-width: 639px) {
+    .info { margin-inline-start: 0; }
+    .tabell th,
+    .tabell td { padding-inline-end: var(--rum-4); }
+  }
+
+  @media print {
+    .info { display: none; }
+  }
+}

@@ -248,13 +248,32 @@ for (si in seq_along(resultat$dag$sektioner)) {
 # ══════════════════════════════════════════════
 #  HÄLSO- OCH SJUKVÅRDSRAPPORTEN (SKR) — Enbart i årsvyn, FÖRST
 #
-#  Rapportens sex kapitel läggs in som sex egna sektioner, i den ordning
-#  config.R anger. De inleder årsvyn; akutflödet (det enda interna området)
-#  ligger kvar sist som exempel på verksamhetsnära dygnsdata.
+#  Kapitlen på öppna data läggs in som egna sektioner, i den ordning
+#  R/teman/oppen/indelning.R anger. De inleder årsvyn; akutflödet (det enda
+#  interna området här) ligger kvar sist som exempel på verksamhetsnära dygnsdata.
 # ══════════════════════════════════════════════
 
 kolada_sektioner <- bearbeta_kolada()
+
+# Öppna data (R/teman/oppen/): fler mått och två kapitel till, en källväljare där
+# källorna ger olika tal och en periodväljare där måttet också finns per kvartal
+# eller månad. Värdena per kvartal och månad ligger i egna filer som appen hämtar
+# när läsaren byter period. Saknas filerna i data/oppen/ byggs rapporten med
+# enbart SKR-rapportens indikatorer.
+if (length(kolada_sektioner) > 0 && file.exists("data/oppen/vis.rds")) {
+  source("R/teman/oppen/bygg.R")
+  oppna <- oppna_data()
+  finare <- lapply(setNames(OPPEN_PERIODER, OPPEN_PERIODER), function(vyn) oppna_sektioner(kolada_sektioner, vyn, oppna))
+  kolada_sektioner <- oppna_sektioner(kolada_sektioner, "ar", oppna, finare)
+  for (vyn in OPPEN_PERIODER)
+    resultat[[vyn]]$sektioner <- c(oppna_periodsektioner(finare[[vyn]], kolada_sektioner, vyn), resultat[[vyn]]$sektioner)
+}
+
 if (length(kolada_sektioner) > 0) {
+  # De skrivna analyserna, avsnittens inledningar och huvudpunkterna. Där datan har
+  # ändrats sedan texten skrevs står den beräknade texten kvar.
+  source("R/gemensam/textbank.R")
+  kolada_sektioner <- textbank_lagg_in(kolada_sektioner)
   resultat$ar$sektioner <- c(kolada_sektioner, resultat$ar$sektioner)
 
   # Uppdatera \u00e5rsvyns globala sammanfattning nu n\u00e4r alla sektioner finns

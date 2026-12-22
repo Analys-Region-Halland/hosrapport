@@ -97,7 +97,7 @@ describe("Det viktigaste över kapitlen", () => {
 
 const rad = (kpiId: string, ordning: number, over: Partial<OversiktRad>): OversiktRad => ({
   kpiId, nummer: String(ordning + 1), namn: kpiId, grupp: { id: ordning < 2 ? "g1" : "g2", namn: ordning < 2 ? "Ett" : "Två" },
-  ordning, senaste: null, avvikandePeriod: null, plats: null, platsAv: null, status: null, ...over,
+  ordning, senaste: null, avvikandePeriod: null, aldre: false, plats: null, platsAv: null, status: null, ...over,
 });
 
 describe("översiktstabellen", () => {
@@ -159,8 +159,10 @@ describe("nyckeltalsraden, metaraden och analysen", () => {
   });
 
   it("metaraden: period, omfång, källa, publicering", () => {
-    expect(kapitelMetarad(kapitel("ar-skr-tillganglighet.json"), "ar", "2026-03-31"))
-      .toEqual(["Årsanalys 2025", "10 indikatorer i 4 avsnitt", "Källa: SKR via Kolada", "Publicerad 31 mar 2026"]);
+    const tg = kapitel("ar-skr-tillganglighet.json");
+    expect(kapitelMetarad(tg, "ar", "2026-03-31")).toEqual([
+      "Årsanalys 2025", `${tg.kpier.length} indikatorer i ${tg.avsnitt.length} avsnitt`, "Källa: Vården i siffror, Kolada, Statistikdatabasen", "Publicerad 31 mar 2026",
+    ]);
     expect(kapitelMetarad(kapitel("manad-akutflode.json"), "manad"))
       .toEqual(["Månadsanalys mars 2026", "4 indikatorer", "Källa: Regionens vårddatalager"]);
   });
@@ -168,8 +170,10 @@ describe("nyckeltalsraden, metaraden och analysen", () => {
   it("analysen börjar inte med siffrorna i nyckeltalsraden", () => {
     const tg = kapitel("ar-skr-tillganglighet.json");
     const k = kpi(tg, "kolada-n79179");
-    expect(k.analystext.startsWith("Region Halland redovisar")).toBe(true);
-    expect(utanUpprepning(k.analystext, k).startsWith("Resultatet ligger")).toBe(true);
+    // Textbankens analyser visas som de är skrivna, de beräknade rensas
+    expect(utanUpprepning(k.analystext, k)).toBe(k.analystext);
+    const beraknad = "Region Halland redovisar ett utfall på 89,8 procent (2025) och placerar sig på plats 7 av 19 bland regionerna. Resultatet ligger över riket.";
+    expect(utanUpprepning(beraknad, k)).toBe("Resultatet ligger över riket.");
     const b = kpi(kapitel("manad-akutflode.json"), "belaggning");
     expect(utanUpprepning(b.analystext, b).startsWith("Beläggningsgrad minskade med 2,4 procent jämfört med föregående månad.")).toBe(true);
     expect(utanUpprepning("Annan text. Med två meningar.", k)).toBe("Annan text. Med två meningar.");
@@ -206,8 +210,8 @@ describe("nyckeltalsraden, metaraden och analysen", () => {
 
   it("begrepp i kapitlet hittas i kapitlets texter", () => {
     const ids = begreppIKapitlet(kapitel("ar-skr-tillganglighet.json")).map((b) => b.id);
-    expect(ids).toContain("rikssnitt");
-    expect(ids).toContain("topp-3");
+    expect(ids).toContain("vardgaranti");
+    expect(ids).toContain("procentenhet");
   });
 });
 
@@ -284,8 +288,8 @@ describe("kapitelsidan och sammanfattningen", () => {
     const html = renderToStaticMarkup(<Sammanfattning kapitel={arsKapitel()} vy="ar" />);
     expect(antal(html, "<figure")).toBe(0);
     expect(antal(html, "data-indikator")).toBe(0);
-    expect(antal(html, "data-las-kapitlet")).toBe(7);
-    expect(antal(html, /<li[ >]/)).toBeLessThanOrEqual(MAX_VIKTIGAST + 7 * 2);
+    expect(antal(html, "data-las-kapitlet")).toBe(9);
+    expect(antal(html, /<li[ >]/)).toBeLessThanOrEqual(MAX_VIKTIGAST + 9 * 2);
     expect(html).not.toContain(EM_DASH);
   });
 });

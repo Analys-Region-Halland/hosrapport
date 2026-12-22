@@ -31,7 +31,7 @@ const HS = " "; // hårt mellanslag före procenttecknet (stilguiden 3.2)
 type Post = [term: string, text: string];
 
 const KAPITLETS_DELAR: Post[] = [
-  ["Det viktigaste", "Högst sex punkter, en mening var. De väljs med fasta regler, till exempel statusbyten, bästa och sämsta placering och största förändring. Varje punkt slutar med en länk till indikatorn i formen ”se 2.3”."],
+  ["Det viktigaste", "Högst sex punkter, en mening var, med både det som går bra och det som behöver bli bättre. Varje punkt slutar med en länk till indikatorn i formen ”se 2.3”."],
   ["Läget i korthet", "En tabell med kapitlets alla indikatorer: senaste värde, plats bland regionerna, utvecklingen i ett litet diagram och status. Sortera genom att klicka på ett kolumnhuvud. Namnet leder till indikatorn."],
   ["Avsnitt", "Indikatorerna står i numrerade avsnitt, vart och ett med en kort inledning. Ett kapitel utan avsnitt visar indikatorerna direkt."],
   ["Indikator", `Rubriken har nummer, namn och status. Under den står nyckeltalsraden med senaste värde, plats och period, till exempel 87,7${HS}% · plats 8 av 21 · 2024. Sedan följer en kort analys och figuren.`],
@@ -40,7 +40,7 @@ const KAPITLETS_DELAR: Post[] = [
 ];
 
 const HITTA =
-  "På en bred skärm står innehållsförteckningen till vänster. På en smalare skärm öppnar du den från positionsraden överst, som visar var i kapitlet du är. Finns kapitlet för flera tidsupplösningar, till exempel månad och år, väljer du tidsupplösning sist i kapitlets metarad. Med Alla kapitel i verktygsraden kommer du tillbaka till startsidan.";
+  "På en bred skärm står innehållsförteckningen till vänster. På en smalare skärm öppnar du den från positionsraden överst, som visar var i kapitlet du är. I Akutflöde väljer du tidsupplösning för hela kapitlet, från dag till år, sist i kapitlets metarad. I de andra kapitlen väljer du År eller Senaste månad överst, och valet gäller hela rapporten. Med Alla kapitel i verktygsraden kommer du tillbaka till startsidan.";
 
 const STATUS_INTRO =
   "Status visas med tre ord: I fas, Bevaka och Avvikelse. Färgen hjälper, men ordet står alltid med. Hur statusen bestäms beror på om indikatorn jämför regionerna eller följer regionens egen verksamhet.";
@@ -84,6 +84,9 @@ const ANVANDNING: Post[] = [
   ["Klicka för att fästa", "Klicka på en linje eller på dess namn för att visa regionen i färg. Klicka igen för att ta bort den. Högst fyra regioner kan vara fästa samtidigt."],
   ["+ Jämför med region", "Öppnar en lista med kryssrutor för regionerna. Högst fyra kan vara valda, och en femte ersätter den som valdes först. De valda står under grafen med ett × som tar bort dem, och Rensa tar bort alla."],
   ["Flikar", "Ovanför grafen byter du visning, till exempel Över tid och Rangordning. I akutflödet väljer du också nivå, som Region Halland och Per sjukhus, och ibland Per dag."],
+  ["År eller Senaste månad", "På startsidan, i sammanfattningen och överst i kapitlen väljer du om rapporten ska visa året eller den senaste månaden. Mått som bara finns per kvartal visar då det senaste kvartalet, och mått som bara finns per år står kvar med året. Status, Läget i korthet och figurerna följer med, och valet gäller tills du byter tillbaka."],
+  ["Period", "Finns måttet i flera perioder kan du också byta år, kvartal eller månad ovanför en enskild graf. Värdet, läget, analysen och grafen följer med där, men inte i resten av rapporten. Raden bredvid säger hur långt perioden sträcker sig och om det finns nyare värden i en annan."],
+  ["Källa", "Ger två källor olika tal för samma sak väljer du källa ovanför grafen. Under Så skiljer sig källorna står källornas värden bredvid varandra och vad skillnaden beror på."],
   ["Nedborrning", "Under Per sjukhus visas en liten graf per sjukhus, med samma skala i alla. Klicka på sjukhusets namn för att gå ner en nivå, till exempel till avdelningarna. I en rangordning av sjukhus klickar du på raden. Länkarna ovanför grafen tar dig tillbaka upp."],
   ["Tabell", "Visar samma uppgifter i en tabell. Diagram tar dig tillbaka till grafen."],
   ["Ladda ner", "Sparar uppgifterna som CSV för Excel, eller grafen som SVG eller PNG med titel, undertitel och källa."],
@@ -93,7 +96,7 @@ const ANVANDNING: Post[] = [
 ];
 
 const AI_ANALYS =
-  "Analyserna vid indikatorerna och punkterna under Det viktigaste är AI-analys. De skrivs automatiskt med fasta regler ur rapportens data, så att samma läge alltid beskrivs på samma sätt. Texten beskriver vad datan visar, inte varför. Förklaringar står i fördjupningen och i verksamhetens kommentar. Under varje sådan text står AI-analys, genererad ur rapportens data.";
+  "Analyserna vid indikatorerna och punkterna under Det viktigaste är AI-analys, och ramen kring texten säger det. I kapitlen på öppna data är årets texter skrivna av en språkmodell, och varje tal i dem har prövats mot datan. En sådan text visas bara så länge siffrorna är desamma som när den skrevs. För månader och kvartal, och i den interna uppföljningen, räknas texterna fram med fasta regler. Möjliga förklaringar i texterna är inte granskade av verksamheten.";
 
 const STATUSAR: Status[] = ["gron", "gul", "rod"];
 

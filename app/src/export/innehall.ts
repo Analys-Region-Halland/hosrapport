@@ -20,13 +20,13 @@
 import { utanMarkering } from "../begrepp/lanka";
 import { kpiTillSpec, visningar } from "../charts/kpiTillSpec";
 import type { ChartSpec, VisningId } from "../charts/spec";
-import type { KallaRef, KapitelModell, KpiModell, Status, VyId } from "../data/modell";
+import { vyFor, type KallaRef, type KapitelModell, type KpiModell, type Status, type VyId } from "../data/modell";
 import { HART, varde } from "../design/format";
 import { nummerFor, valjOverKapitel } from "../rapport/huvudpunkter";
 import { oversiktRader } from "../rapport/oversikt";
 import { byggDisposition } from "../rapport/ramDisposition";
 import {
-  ANALYSNAMN, kapitelDek, kapitelKicker, kapitelMetarad, kapitletsPeriod, nyckeltalDelar, periodText, publiceradText, utanUpprepning,
+  ANALYSNAMN, analysrubrik, kapitelDek, kapitelKicker, kapitelMetarad, kapitletsPeriod, nyckeltalDelar, periodText, publiceradText, utanUpprepning,
   type NyckeltalDelar,
 } from "../rapport/rapportText";
 import { kapitelInfo } from "../data/kapitelinfo";
@@ -183,10 +183,7 @@ function primarkallor(kap: KapitelModell): KallaRef[] {
   return [...per.values()];
 }
 
-const kapitelSidfot = (kap: KapitelModell, vy: VyId): string => {
-  const p = kapitletsPeriod(kap);
-  return [kap.namn, p ? `${ANALYSNAMN[vy]} ${periodText(p, vy)}` : ANALYSNAMN[vy]].join(" · ");
-};
+const kapitelSidfot = (kap: KapitelModell, vy: VyId): string => [kap.namn, analysrubrik(kap, vy)].join(" · ");
 
 /** Källraden i indikatorbildens sidfot (stilguiden 6.1). */
 const kallrad = (spec: ChartSpec): string | undefined => (spec.kalla ? `Källa: ${spec.kalla.namn}` : undefined);
@@ -199,7 +196,8 @@ const id = (kap: KapitelModell, del: string) => `${kap.id}:${del}`;
 export const indikatorId = (kap: KapitelModell, kpiId: string): string => id(kap, `kpi:${kpiId}`);
 
 function kapitelBilder(kap: KapitelModell, val: DeckVal, nr: number | null): Bild[] {
-  const vy = val.vy;
+  // Akutflödet visar sin egen vy när rapporten står i läget Senaste månad
+  const vy = kap.vy ?? val.vy;
   const d = byggDisposition(kap);
   const kpier = new Map(kap.kpier.map((k) => [k.id, k]));
   const sidfot = kapitelSidfot(kap, vy);
@@ -241,7 +239,7 @@ function kapitelBilder(kap: KapitelModell, val: DeckVal, nr: number | null): Bil
       alla.push({
         typ: "rad", nummer: r.nummer, namn: r.namn, mal: indikatorId(kap, r.kpiId),
         senaste: varde(r.senaste, kpi.format),
-        ...(r.avvikandePeriod ? { period: periodText(r.avvikandePeriod, vy) } : {}),
+        ...(r.avvikandePeriod ? { period: periodText(r.avvikandePeriod, vyFor(kpi, vy)) } : {}),
         plats: r.plats !== null && r.platsAv !== null ? `${r.plats} av ${r.platsAv}` : "",
         status: r.status,
       });
@@ -256,8 +254,9 @@ function kapitelBilder(kap: KapitelModell, val: DeckVal, nr: number | null): Bil
   const indikator = (kpiId: string, nr3: string) => {
     const kpi = kpier.get(kpiId);
     if (!kpi) return;
-    const ctx = { vy, fasta: val.fasta?.(kpi, kap) ?? [] };
-    const vis = val.visning?.(kpi, kap) ?? visningar(kpi, kap, { vy })[0]?.id ?? "tid";
+    const egen = vyFor(kpi, vy);
+    const ctx = { vy: egen, fasta: val.fasta?.(kpi, kap) ?? [] };
+    const vis = val.visning?.(kpi, kap) ?? visningar(kpi, kap, { vy: egen })[0]?.id ?? "tid";
     const spec = kpiTillSpec(kpi, kap, ctx, vis);
     const sidor = panelsidor(spec);
     const analys = kortAnalys(kpi);
@@ -344,9 +343,11 @@ export function planeraDeck(kapitel: KapitelModell[], val: DeckVal): Bild[] {
 
   const vy = val.vy;
   const antal = kapitel.reduce((n, k) => n + k.kpier.length, 0);
-  const perioder = kapitel.map(kapitletsPeriod).filter((p): p is string => !!p).sort();
-  const period = perioder[perioder.length - 1];
-  const analys = period ? `${ANALYSNAMN[vy]} ${periodText(period, vy)}` : ANALYSNAMN[vy];
+  // Rubriken för det kapitel som har den senaste perioden
+  const perioder = kapitel.filter((kap) => !kap.vy)
+    .map((kap) => ({ kap, iso: (kap.senaste ? kap.period?.iso : kapitletsPeriod(kap)) ?? "" }))
+    .sort((ena, andra) => andra.iso.localeCompare(ena.iso));
+  const analys = perioder[0]?.iso ? analysrubrik(perioder[0].kap, vy) : ANALYSNAMN[vy];
   const sidfot = [val.titel, analys].join(" · ");
   const kicker = val.titel;
   const ut: Bild[] = [{

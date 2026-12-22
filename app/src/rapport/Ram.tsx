@@ -15,7 +15,7 @@
 // och "Kopiera länk till här" tar med figurens läge (v, e) för blocket.
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import Chatt from "../chatt/Chatt";
+import { KapitelChatt } from "../chatt/Chatt";
 import { CHATT_URL } from "../chatt/klient";
 import type { KapitelModell } from "../data/modell";
 import Knapp from "../ui/Knapp";
@@ -55,7 +55,8 @@ export default function Ram({ kapitel = null, klar = true, sidnamn = "", egnaLan
   const arKapitel = route.sida === "kapitel" && kapitel !== null && kapitel.id === route.id;
   const disp = useMemo(() => (arKapitel && kapitel ? byggDisposition(kapitel) : null), [arKapitel, kapitel]);
   const { val, status } = useExportMeny(route, arKapitel ? kapitel : null);
-  // Chatten (försök, december 2026): bara på kapitelsidor och bara när en chattserver finns
+  // Chatten (försök, december 2026): på kapitelsidor och bara när en chattserver finns.
+  // Startsidan har sin egen, om hela rapporten (start/StartSida.tsx).
   const [chattOppen, setChattOppen] = useState(false);
   const [chattKnapp, setChattKnapp] = useState<HTMLButtonElement | null>(null);
   const chattId = useId();
@@ -121,8 +122,8 @@ export default function Ram({ kapitel = null, klar = true, sidnamn = "", egnaLan
         <Innehall kapitel={kapitel} aktivt={aktivt} variant="ark" oppen={arkOppet} onStang={() => setArkOppet(false)} vy={kapitelVy} red={red} />
       )}
       {visaChatt && kapitel && (
-        <Chatt
-          key={`${kapitel.id}:${kapitelVy}`}
+        <KapitelChatt
+          key={`${kapitel.id}:${kapitelVy}:${kapitel.senaste ? "senaste" : ""}`}
           kapitel={kapitel}
           vy={kapitelVy}
           oppen={chattOppen}
@@ -182,7 +183,7 @@ function useExportMeny(route: Route, kapitel: KapitelModell | null): { val: Meny
   }
   if (route.sida === "kapitel" || route.sida === "sammanfattning") {
     const vy = route.vy;
-    val.push({ id: "pptx-rapport", etikett: "PowerPoint (hela rapporten)", onVal: () => void pptx(() => laddaAllaKapitel(vy), RAPPORTTITEL, "rapport") });
+    val.push({ id: "pptx-rapport", etikett: "PowerPoint (hela rapporten)", onVal: () => void pptx(() => laddaAllaKapitel(vy, route.tid), RAPPORTTITEL, "rapport") });
   }
   val.push({ id: "skriv-ut", etikett: "Skriv ut", onVal: () => print() });
   val.push({ id: "kopiera-lank", etikett: "Kopiera länk till här", onVal: kopiera });

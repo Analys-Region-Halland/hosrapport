@@ -74,10 +74,20 @@ export function bytFokus(kpi: KpiModell, kap: KapitelModell, vy: VyId, fore: Niv
   return { fokus, visning };
 }
 
-/** Läget i adressen när den pekar på indikatorn (i = indikatorns id); annars förval. */
+/**
+ * Läget som adressen ber om när den pekar på indikatorn (i = indikatorns id),
+ * annars förvalet, utan prövning mot datan. Figuren sparar det och prövar det
+ * med giltigtLage mot måttet som visas: en visning som bara finns per månad ska
+ * gälla när månadens fil har hämtats.
+ */
+export function onskatLage(route: Route | null, kpi: KpiModell, kap: KapitelModell): NivaLage {
+  const har = route?.sida === "kapitel" && route.id === kap.id && route.i === kpi.id ? route : null;
+  return { fokus: har?.e ?? kpi.fokus, visning: har?.v ?? "tid" };
+}
+
+/** Läget i adressen när den pekar på indikatorn, prövat mot datan; annars förval. */
 export function lageFranAdress(route: Route | null, kpi: KpiModell, kap: KapitelModell, vy: VyId): NivaLage {
-  if (!route || route.sida !== "kapitel" || route.id !== kap.id || route.i !== kpi.id) return forvaltLage(kpi, kap, vy);
-  return giltigtLage(kpi, kap, vy, { fokus: route.e ?? kpi.fokus, visning: route.v ?? "tid" });
+  return giltigtLage(kpi, kap, vy, onskatLage(route, kpi, kap));
 }
 
 /** Läget som v och e i adressen; förval utelämnas (regionen, första visningen). */

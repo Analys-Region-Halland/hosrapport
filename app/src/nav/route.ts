@@ -2,26 +2,38 @@
 // är rena funktioner utan DOM. Ägare: WP6.
 //
 // Grammatik (allt efter # i adressen):
-//   /                                         startsidan
-//   /sammanfattning?vy={vy}                   sammanfattningen
-//   /kapitel/{id}?vy={vy}&i={block}&v={visning}&e={enhet}&red=1
-//                                             kapitlet, rullat till blocket i
+//   /?tid=senaste                             startsidan
+//   /sammanfattning?vy={vy}&tid=senaste       sammanfattningen
+//   /kapitel/{id}?vy={vy}&tid=senaste&i={block}&p={period}&v={visning}&e={enhet}&red=1
+//                                             kapitlet, rullat till blocket i;
+//                                             p, v och e är figurens läge där
 //   /begrepp  ·  /begrepp/{id}                begreppslistan
 //   /las                                      så läser du rapporten
 //   /om                                       om rapporten
 //   rapport-{x}                               gammalt ankare, skrivs om (skrivOmGammalt)
 // Allt annat (okänd sökväg, för många led, trasig kodning) blir startsidan.
-// Ogiltiga parametrar tas bort: okänd vy blir STANDARDVY, okänd visning och
-// red≠1 faller bort. format skriver alltid vy och parametrarna i fast ordning
-// (vy, i, v, e, red), så att format(parse(x)) ger en kanonisk adress.
+// Ogiltiga parametrar tas bort: okänd vy blir STANDARDVY, okänd period, okänd
+// visning och red≠1 faller bort. format skriver alltid vy och parametrarna i
+// fast ordning (vy, tid, i, p, v, e, red), så att format(parse(x)) ger en
+// kanonisk adress.
+//
+// vy är kapitlets tidsupplösning. p är perioden läsaren har valt i en enskild
+// figur (månad för ett mått i ett årskapitel) och utelämnas i förvalet.
+//
+// tid är hela rapportens tidsläge (2026-12-17, rapport/tidslage.ts): året
+// (förval, utelämnas) eller senaste månaden. Det står efter vy på startsidan,
+// i sammanfattningen och i kapitlen, och routern tar med det till nästa sida.
 
 import type { VisningId } from "../charts/spec";
 import type { VyId } from "../data/modell";
 
+/** Det måtten visar i hela rapporten: året eller senaste månaden (eller kvartalet). */
+export type Tidslage = "ar" | "senaste";
+
 export type Route =
-  | { sida: "start" }
-  | { sida: "sammanfattning"; vy: VyId }
-  | { sida: "kapitel"; id: string; vy: VyId; i?: string; v?: VisningId; e?: string; red?: boolean }
+  | { sida: "start"; tid?: Tidslage }
+  | { sida: "sammanfattning"; vy: VyId; tid?: Tidslage }
+  | { sida: "kapitel"; id: string; vy: VyId; tid?: Tidslage; i?: string; p?: VyId; v?: VisningId; e?: string; red?: boolean }
   | { sida: "begrepp"; id?: string }
   | { sida: "las" }
   | { sida: "om" };
@@ -39,13 +51,25 @@ export const STANDARDVY: VyId = "ar";
  * utils/vyval.ts): månadsvyn om kapitlet finns där, annars en vy som har
  * kapitlet. parse kan inte välja, eftersom det kräver manifestet; routern
  * säger därför om adressen saknade vy (RouteTillstand.utanVy) och appen väljer
- * med rapport/ramData.ts vyForKapitel(index, id, KAPITELVY).
+ * med rapport/ramData.ts oppningsvy(index, id): de interna kapitlen i
+ * månadsvyn, kapitlen på öppna data i årsvyn. De finns bara där (2026-12-17):
+ * kortare perioder väljs figur för figur, med p i adressen.
  */
 export const KAPITELVY: VyId = "manad";
 
 export const VISNINGAR: readonly VisningId[] = ["tid", "rang", "enheter", "enheterRang"];
 
 export const START: Route = { sida: "start" };
+
+type MedTidslage = Extract<Route, { sida: "start" | "sammanfattning" | "kapitel" }>;
+
+/** Sidorna som följer tidsläget. Begreppen och läsanvisningen är desamma i båda. */
+export const harTidslage = (route: Route): route is MedTidslage =>
+  route.sida === "start" || route.sida === "sammanfattning" || route.sida === "kapitel";
+
+/** Adressen med läsarens tidsläge, om den inte redan säger något eget. */
+export const medTidslage = (till: Route, tid: Tidslage): Route =>
+  (harTidslage(till) && till.tid === undefined && tid === "senaste" ? { ...till, tid } : till);
 
 /** Block på kapitelnivå som varken är avsnitt eller indikatorer. Rapportsidan
  *  (WP9) sätter data-block till dessa id:n; avsnitt och indikatorer har sina
@@ -158,22 +182,26 @@ export function parse(hash: string, ktx?: AnkarKontext): Route {
 
   const vyParam = fraga.get("vy");
   const vy: VyId = arVy(vyParam) ? vyParam : STANDARDVY;
+  const tid: Tidslage = fraga.get("tid") === "senaste" ? "senaste" : "ar";
 
   switch (delar[0]) {
     case undefined:
-      return START;
+      return medTidslage(START, tid);
     case "sammanfattning":
-      return delar.length === 1 ? { sida: "sammanfattning", vy } : START;
+      return delar.length === 1 ? medTidslage({ sida: "sammanfattning", vy }, tid) : START;
     case "kapitel": {
       if (delar.length !== 2) return START;
       const r: Route = { sida: "kapitel", id: delar[1], vy };
       const i = fraga.get("i");
+      const p = fraga.get("p");
       const v = fraga.get("v");
       const e = fraga.get("e");
       if (i) r.i = i;
+      if (arVy(p)) r.p = p;
       if (arVisning(v)) r.v = v;
       if (e) r.e = e;
       if (fraga.get("red") === "1") r.red = true;
+      if (tid === "senaste") r.tid = tid;
       return r;
     }
     case "begrepp":
@@ -192,12 +220,14 @@ export function parse(hash: string, ktx?: AnkarKontext): Route {
 export function format(route: Route): string {
   switch (route.sida) {
     case "start":
-      return "#/";
+      return route.tid === "senaste" ? "#/?tid=senaste" : "#/";
     case "sammanfattning":
-      return `#/sammanfattning?vy=${route.vy}`;
+      return `#/sammanfattning?vy=${route.vy}${route.tid === "senaste" ? "&tid=senaste" : ""}`;
     case "kapitel": {
       const p = [`vy=${route.vy}`];
+      if (route.tid === "senaste") p.push("tid=senaste");
       if (route.i) p.push(`i=${kod(route.i)}`);
+      if (route.p) p.push(`p=${route.p}`);
       if (route.v) p.push(`v=${route.v}`);
       if (route.e) p.push(`e=${kod(route.e)}`);
       if (route.red) p.push("red=1");
@@ -217,9 +247,10 @@ export function lika(a: Route, b: Route): boolean {
   return format(a) === format(b);
 }
 
-/** Samma sida: samma sidtyp, kapitel, vy och begrepp. Läsposition,
+/** Samma sida: samma sidtyp, kapitel, vy, tidsläge och begrepp. Läsposition,
  *  figurläge och redigeringsläge räknas inte. */
 export function sammaSida(a: Route, b: Route): boolean {
+  if (harTidslage(a) && harTidslage(b) && (a.tid ?? "ar") !== (b.tid ?? "ar")) return false;
   if (a.sida === "kapitel" && b.sida === "kapitel") return a.id === b.id && a.vy === b.vy;
   if (a.sida === "sammanfattning" && b.sida === "sammanfattning") return a.vy === b.vy;
   if (a.sida === "begrepp" && b.sida === "begrepp") return a.id === b.id;

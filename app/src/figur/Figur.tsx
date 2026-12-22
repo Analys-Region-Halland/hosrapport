@@ -3,7 +3,7 @@
 //
 // Delar i ordning: [kicker] titel och undertitel (figcaption) · flikrad för
 // visning, nivå och dag (högerställd på desktop, under undertiteln på mobil,
-// bara med mer än ett val) · brödsmula · plotytan (Diagram via RENDERARE) eller
+// bara med mer än ett val) · periodväljare · källväljare · brödsmula · plotytan (Diagram via RENDERARE) eller
 // tabellvyn · jämför-raden · noter · källrad med Tabell, Ladda ner och Förstora.
 //
 // Tillstånd som figuren äger när föräldern inte styr det: fästa serier
@@ -21,7 +21,7 @@
 // landmärke heter "Nivå, {titel}" (titeln är indikatornamnet), så att flera
 // figurer på samma sida får olika namn.
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Diagram from "../charts/Diagram";
 import type { ChartSpec, VisningId } from "../charts/spec";
 import Atgarder from "./Atgarder";
@@ -50,6 +50,10 @@ export interface FigurProps {
   fasta?: string[]; onFasta?(ids: string[]): void;
   atgarder?: ("tabell" | "ladda" | "forstora")[];      // förval alla tre
   indikatornamn?: string;                              // kicker i förstoring och nedladdning (WP4)
+  /** Periodväljaren (figur/Periodval) när måttet finns i flera perioder. Mellan titeln och plotytan. */
+  periodval?: ReactNode;
+  /** Källväljaren (figur/Kallval) när flera källor ger olika tal. Under periodväljaren. */
+  kallval?: ReactNode;
 }
 
 const ALLA: Atgard[] = ["tabell", "ladda", "forstora"];
@@ -162,6 +166,8 @@ export default function Figur(props: FigurProps) {
           <Flikrad flikar={flikar} aktiv={aktivFlik} onByt={bytFlik} etikett="Visning" panel={panelId} />
         </div>
       )}
+
+      {(props.periodval || props.kallval) && <div className={`${s.hel} ${s.val}`}>{props.periodval}{props.kallval}</div>}
 
       {visaBrodsmula && brodsmula && (
         <nav className={`${s.hel} ${s.brodsmula}`} aria-label={`Nivå, ${spec.titel}`} data-brodsmula="">

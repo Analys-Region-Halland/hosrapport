@@ -147,7 +147,9 @@
   }
   .nr {
     flex: none;
-    min-inline-size: 2.2em;
+    box-sizing: border-box;
+    min-inline-size: 2.6em;          /* rymmer "4.16" med luft till namnet */
+    padding-inline-end: 0.4em;
     color: var(--farg-fokus);
     font-variant-numeric: var(--typ-siffror);
   }
@@ -271,13 +273,21 @@
     color: var(--farg-text3);
   }
 
-  /* Mobil: Indikator, Halland, Status */
+  /* Mobil: Indikator, Halland, Status. Värdet och förändringen staplas och långa
+     ord avstavas, så att tabellen ryms i fönstret. */
   @media (max-width: 639px) {
     .dMob {
       display: none;
     }
+    .kort { padding-inline: var(--rum-1); }
     .tabell th,
     .tabell td { padding-inline: var(--rum-2); }
     .forklaring { display: none; }
+    .namnText { min-inline-size: 0; hyphens: auto; overflow-wrap: anywhere; }
+    .tabell tbody .tal { white-space: normal; }
+    .varde { flex-direction: column; align-items: flex-end; gap: 2px; }
+    .varde b,
+    .chip { white-space: nowrap; }
+    .beskrivande { white-space: normal; }
   }
 }

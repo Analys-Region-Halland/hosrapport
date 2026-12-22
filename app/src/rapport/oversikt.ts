@@ -10,7 +10,7 @@
 
 import type { KapitelModell, Status } from "../data/modell";
 import { byggDisposition } from "./ramDisposition";
-import { kapitletsPeriod, senastePeriod } from "./rapportText";
+import { kapitletsPeriod, senastePeriod, vanligastePeriod } from "./rapportText";
 
 export interface OversiktRad {
   kpiId: string;
@@ -23,6 +23,8 @@ export interface OversiktRad {
   senaste: number | null;
   /** Perioden för senaste värdet när den skiljer sig från kapitlets (ISO), annars null. */
   avvikandePeriod: string | null;
+  /** Värdet är äldre än för de flesta av kapitlets mått med samma periodlängd. */
+  aldre: boolean;
   plats: number | null;
   platsAv: number | null;
   status: Status | null;
@@ -44,6 +46,9 @@ export function oversiktRader(kap: KapitelModell): OversiktRad[] {
   const d = byggDisposition(kap);
   const kpier = new Map(kap.kpier.map((k) => [k.id, k]));
   const kapPeriod = kapitletsPeriod(kap);
+  // Månader jämförs med månader och år med år (den egna vyn, tom = kapitlets)
+  const vanligast = new Map([...new Set(kap.kpier.map((k) => k.vy))]
+    .map((egen) => [egen, vanligastePeriod(kap.kpier.filter((k) => k.vy === egen))]));
   const grupper = d.avsnitt.length
     ? d.avsnitt.map((a) => ({ grupp: { id: a.id, namn: a.namn }, indikatorer: a.indikatorer }))
     : [{ grupp: null, indikatorer: d.indikatorer }];
@@ -61,7 +66,9 @@ export function oversiktRader(kap: KapitelModell): OversiktRad[] {
         grupp: g.grupp,
         ordning: rader.length,
         senaste: f?.senaste ?? null,
-        avvikandePeriod: p && kapPeriod && p !== kapPeriod ? p : null,
+        // I läget Senaste månad har måtten olika perioder, och då gäller ingen för hela kapitlet
+        avvikandePeriod: p && (kap.senaste || (kapPeriod && p !== kapPeriod)) ? p : null,
+        aldre: !!p && p < (vanligast.get(k.vy) ?? p),
         plats: f?.rank ?? null,
         platsAv: f?.rank_av ?? null,
         status: k.status,

@@ -36,7 +36,7 @@ export default function Kapitelrad({ kapitel: k, rubrikniva = 3, indikatorer }: 
         {k.notis && <p className={s.notis}>{k.notis}</p>}
       </div>
       <div className={s.matare}>
-        <Statusruta status={k.status} indikatorer={indikatorer} />
+        <Statusruta status={k.status} indikatorer={indikatorer} av={k.tillagg ? k.antal : undefined} />
       </div>
     </li>
   );

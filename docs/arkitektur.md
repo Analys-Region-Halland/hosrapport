@@ -337,7 +337,8 @@ Länkning: explicit `[[id|text]]` först, sedan längsta matchning först, ordgr
 | `#/` | Startsidan |
 | `#/sammanfattning?vy=ar` | Sammanfattningen |
 | `#/kapitel/{id}?vy=manad&i={blockId}` | Kapitel, rullat till block |
-| `…&v={visning}&e={enhetId}` | Figurens visning och fokusenhet i blocket `i` |
+| `…&p={period}&v={visning}&e={enhetId}` | Figurens period, visning och fokusenhet i blocket `i`. `vy` är kapitlets upplösning, `p` den läsaren har valt i figuren; förvalet utelämnas |
+| `…?tid=senaste` | Rapportens tidsläge Senaste månad, på startsidan, i sammanfattningen och i kapitlen. Året är förvalet och skrivs inte ut |
 | `…&red=1` | Redigeringsläge |
 | `#/begrepp` · `#/begrepp/{id}` | Begreppslistan |
 | `#/las` | Så läser du rapporten |
@@ -348,15 +349,19 @@ Länkning: explicit `[[id|text]]` först, sedan längsta matchning först, ordgr
 
 | Del | Hur |
 |---|---|
-| Vy saknas | `parse` ger `STANDARDVY` (årsvyn) när adressen saknar vy, och `harVy(hash)` säger om den hade en. Routern för vidare det som `RouteTillstand.utanVy`. Saknade adressen vy öppnar appen kapitlet enligt `KAPITELVY` (månadsvyn om kapitlet finns där, annars en vy som har det) med `vyForKapitel` och skriver om adressen med `replaceState`. Startsidans kapitelrader länkar till samma vy och räknar sina statussiffror där. |
+| Vy saknas | `parse` ger `STANDARDVY` (årsvyn) när adressen saknar vy, och `harVy(hash)` säger om den hade en. Routern för vidare det som `RouteTillstand.utanVy`. Saknade adressen vy öppnar appen kapitlet enligt `oppningsvy` (årsvyn för kapitlen på öppna data, månadsvyn för de interna, annars en vy som har det) med `vyForKapitel` och skriver om adressen med `replaceState`. Startsidans kapitelrader länkar till samma vy och räknar sina statussiffror där. |
 | Gamla ankare | Löses synkront bland laddade kapitel, annars genom att kapitlen laddas (årsvyn först). Kapitlet öppnas sedan enligt `KAPITELVY`. |
-| Figurens läge | Indikatorn skriver `v` och `e` med `replaceState` när läsaren byter flik eller nivå, och läser dem när kapitlet öppnas och vid bakåt och framåt. Registret `nav/figurlage.ts` håller varje blocks läge, så att läspositionen, länkar till indikatorn och "Kopiera länk till här" tar med det. |
+| Måttets period (2026-12-17) | Ett kapitel på öppna data är en enda fil, `ar-{id}.json`. Fält per mått: `vy` (egen period när årsvärden saknas), `upplosningar` (kortare perioder: `vy`, måttets `id` i den filen och senaste perioden) och `tillagg` (räknas inte i läget). `kvartal-{id}.json` och `manad-{id}.json` har `hor_till: "ar"`, står inte i manifestet och hämtas av `rapport/usePeriod.ts` när läsaren byter. Läs alltid perioden med `vyFor(kpi, vy)`, aldrig kapitlets `vy` direkt. |
+| Rapportens tidsläge (2026-12-17) | `Route.tid` är `ar` eller `senaste`. Routern minns läget (`tidslage()`), och `navigera` och `Lank` tar med det till sidor som har det. `rapport/tidslage.ts` bygger kapitlet i läget `senaste`: `senasteKapitel(ar, vy, filer)` byter varje mått mot det i månads- eller kvartalsfilen och sätter `kpi.vy`. Resultatet är en vanlig `KapitelModell`, så allt som läser den följer med. `rapport/ramData.ts` hämtar filerna. Går de inte att hämta visas året, med ett meddelande vid väljaren. |
+| Figurens läge | Indikatorn skriver `p`, `v` och `e` med `replaceState` när läsaren byter flik eller nivå, och läser dem när kapitlet öppnas och vid bakåt och framåt. Registret `nav/figurlage.ts` håller varje blocks läge, så att läspositionen, länkar till indikatorn och "Kopiera länk till här" tar med det. |
 | Lagerstapel | `nav/lager.ts` är rapportens enda stapel (popover, ark, dialog, meny, innehållsförteckningens ark, tooltip). Den har den enda Escape-lyssnaren: `keydown` på `window` i fångstfasen. Escape stänger bara det översta lagret och navigerar aldrig. `arOverst(stang)` gör att klick utanför bara stänger det översta. Kroken `useLager` i `ui/lager.ts` registrerar exakt den funktion den får, så den ska vara stabil. |
 | Landmärken | Ramen (`rapport/Ram.tsx`) ger varje sida verktygsrad (`header`), innehållsförteckning och `main`. Startsidan har ingen verktygsrad och ritar själv `header` (brandlisten), `main` och `footer` (sidfoten). |
 
 ---
 
 ## 5. Datakontrakt v2
+
+**Läget 2026-12-22:** appen läser v1. Två fält i tabellen finns redan där, `delar[].dek` och `huvudpunkter` per sektion, och kommer ur textbanken (`R/gemensam/textbank.R`, stilguiden 3.4). Kapitel, avsnitt och ordning för de öppna måtten står i `R/teman/oppen/indelning.R`, och den beräknade texten görs i `R/gemensam/analysmotor.R`.
 
 R skriver v1-fälten oförändrade **och** v2-fälten (dubbelskrivning) tills WP12b. Manifestet får `kontrakt_version: 2`.
 

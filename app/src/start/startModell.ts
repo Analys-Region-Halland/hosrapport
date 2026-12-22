@@ -4,21 +4,22 @@
 //
 // - Läget just nu: summan av kapitelradernas statusräkning, det vill säga alla
 //   indikatorer med status i den vy varje kapitel öppnas i. Mätaren överst är
-//   därmed alltid summan av mätarna i förteckningen.
+//   därmed alltid summan av mätarna i förteckningen. De tillagda öppna måtten
+//   räknas inte (2026-12-17, R/exportera.R): läget ska betyda samma sak när
+//   kapitlen byggs ut. De har sin egen status i kapitlen.
 // - Kapitelförteckningen: teman i kapitelinfos ordning, kapitlen i temats
 //   ordning. Kapitel i kapitelinfo som saknas i manifestet visas inte; tema utan
 //   kapitel visas inte; kapitel i manifestet som saknas i kapitelinfo hamnar i
 //   gruppen "Övrigt" sist. Numreringen löper över hela förteckningen (1, 2, 3 …).
 // - Varje kapitels siffror hämtas ur den vy kapitlets länk leder till. Det är
-//   samma vy som en adress utan vy öppnar (vyForKapitel med KAPITELVY):
+//   samma vy som en adress utan vy öppnar (rapport/ramData.ts oppningsvy):
 //   månadsvyn för akutflödet, årsvyn för SKR-kapitlen. Så visar startsidan
 //   aldrig en fördelning som inte finns i kapitlet bakom länken.
 
 import type { RaManifest } from "../data/kontrakt";
 import type { KategoriDef, OmradeDef } from "../data/kapitelinfo";
 import type { Status, VyId } from "../data/modell";
-import { KAPITELVY } from "../nav/route";
-import { kapitelIndex, vyForKapitel } from "../rapport/ramData";
+import { kapitelIndex, oppningsvy } from "../rapport/ramData";
 
 /** Antal indikatorer per status. */
 export type StatusRakning = Record<Status, number>;
@@ -96,6 +97,8 @@ export interface StartKapitel {
   /** Vyn kapitlets länk leder till och siffrorna hämtas ur. */
   vy: VyId;
   antal: number;
+  /** Så många av `antal` är tillagda öppna mått, som inte räknas i status. */
+  tillagg: number;
   status: StatusRakning;
 }
 
@@ -110,6 +113,8 @@ export interface StartTema {
 export interface StartModell {
   /** Läget just nu: summan av kapitelradernas räkning. */
   lage: StatusRakning;
+  /** Tillagda öppna mått i alla kapitel, som Läget just nu inte räknar. */
+  tillagg: number;
   teman: StartTema[];
 }
 
@@ -127,7 +132,7 @@ export function byggStartModell(manifest: RaManifest, teman: readonly KategoriDe
 
   // Siffrorna för ett kapitel i den vy dess länk leder till (som en adress utan vy).
   const summering = (id: string) => {
-    const vy = vyForKapitel(index, id, KAPITELVY);
+    const vy = oppningsvy(index, id);
     const s = vy ? manifest[vy]?.sektioner.find((x) => x?.id === id) : undefined;
     return vy && s ? { vy, s } : null;
   };
@@ -150,6 +155,7 @@ export function byggStartModell(manifest: RaManifest, teman: readonly KategoriDe
       ...(info?.notis ? { notis: info.notis } : {}),
       vy,
       antal,
+      tillagg: s.n_tillagg ?? 0,
       status: summeraStatus([s.status]),
     };
   };
@@ -172,6 +178,7 @@ export function byggStartModell(manifest: RaManifest, teman: readonly KategoriDe
     .filter((k): k is StartKapitel => k !== null);
   if (ovriga.length) ut.push({ ...OVRIGT, kapitel: ovriga });
 
-  const lage = summeraStatus(ut.flatMap((t) => t.kapitel.map((k) => k.status)));
-  return { lage, teman: ut };
+  const alla = ut.flatMap((t) => t.kapitel);
+  const lage = summeraStatus(alla.map((k) => k.status));
+  return { lage, tillagg: alla.reduce((summa, k) => summa + k.tillagg, 0), teman: ut };
 }

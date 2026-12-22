@@ -113,6 +113,14 @@
     min-inline-size: 0;
   }
 
+  /* Valen av period och källa, en rad var (figur/Periodval, figur/Kallval) */
+  .val {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--rum-3);
+    margin-block-start: var(--rum-2);
+  }
+
   .brodsmula {
     margin-block-start: calc(var(--rum-4) - var(--rum-2));
     font-family: var(--typ-not-familj);

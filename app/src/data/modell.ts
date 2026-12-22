@@ -74,7 +74,13 @@ export interface Not {
   begrepp_id?: string;
 }
 
-export interface Huvudpunkt { text: string; kpi_id?: string; ton: "positiv" | "negativ" | "neutral" }
+export interface Huvudpunkt {
+  text: string;
+  kpi_id?: string;
+  ton: "positiv" | "negativ" | "neutral";
+  /** Ur textbanken, alltså skriven om årets värde. Saknas när punkten är vald med regler. */
+  skriven?: true;
+}
 
 export interface KpiModell {
   id: string;
@@ -93,6 +99,8 @@ export interface KpiModell {
   kalla?: Kalla;                              // oförändrad typ från R
   beskrivning?: string;
   noter: Not[];
+  /** Enheten i undertiteln när formatet inte säger nog: "procent av ordinarie arbetstid". */
+  enhetText?: string;
   dagar_sammanfattning?: { n_dagar: number; n_i_fas: number; n_bevaka: number; n_avvikelse: number };
   /** Målvärde i indikatorns format (interna kapitel). Ritas som mållinje. */
   mal?: number;
@@ -102,7 +110,23 @@ export interface KpiModell {
   profil?: Profil;
   /** Uppsättningen i datalagret: vad som finns, hur och varför det redovisas, mål och beslut. */
   uppsattning?: Uppsattning;
+  /**
+   * Måttets egen period, när den inte är kapitlets, till exempel ett mått som
+   * bara finns per månad i ett årskapitel. Läs perioden med vyFor(kpi, vy),
+   * aldrig kapitlets vy direkt.
+   */
+  vy?: VyId;
+  /** De kortare perioder måttet också finns i. Läsaren byter i figuren (rapport/usePeriod.ts). */
+  upplosningar?: Upplosning[];
+  /** Öppet mått som har lagts till och inte ingår i SKR:s rapport. Räknas inte i läget på startsidan. */
+  tillagg?: boolean;
 }
+
+/** Måttet i en annan period, med dess id i den periodens fil och den senaste perioden (ISO). */
+export interface Upplosning { vy: VyId; id: string; till: string }
+
+/** Måttets period, dess egen om den har en, annars kapitlets. */
+export const vyFor = (kpi: Pick<KpiModell, "vy">, vy: VyId): VyId => kpi.vy ?? vy;
 
 /** Rutan "Datalagret och redovisningen" (kapitlet Tillgänglighet). */
 export interface Uppsattning {
@@ -125,7 +149,18 @@ export interface Uppsattning {
  * används i Läget i korthet, statusen och huvudpunkterna.
  */
 export interface KpiVariant { id: string; etikett: string; beskrivning?: string; kpi?: KpiModell }
-export interface KpiVarianter { etikett: string; standard: string; val: KpiVariant[] }
+export interface KpiVarianter {
+  etikett: string;
+  standard: string;
+  val: KpiVariant[];
+  /**
+   * "kalla": valen är olika källor till samma indikator (öppna data, 2026-12-17).
+   * Då står väljaren i figuren, med en förklaring till varför talen skiljer sig.
+   */
+  typ?: "kalla";
+  /** Varför valen ger olika tal. */
+  om?: string;
+}
 
 /** En period i väntetidsprofilen: ett antal per segment; null = dold eller saknas. */
 export interface ProfilPunkt { period: string; antal: number[] | null; undertryckt?: boolean }
@@ -143,6 +178,14 @@ export interface KapitelModell {
   kallor: KallaRef[]; leverans: KallaRef[];
   /** Kapitlets egen senaste period och nästa uppdatering (kontrakt v2), när de skiljer sig från vyns. */
   period?: { iso: string; text: string; nasta?: string };
+  /**
+   * Kapitlet i tidsläget Senaste månad (rapport/tidslage.ts): så många av måtten
+   * visar en månad eller ett kvartal. Övriga finns bara per år. `period` är då
+   * den senaste perioden bland dem. Saknas i årsläget.
+   */
+  senaste?: { antal: number };
+  /** Kapitlets egen vy, när den är en annan än sidans (akutflödet i sammanfattningens Senaste månad). */
+  vy?: VyId;
   /** Exempeldata: siffrorna är syntetiska. */
   syntetisk?: boolean;
   /**
@@ -179,11 +222,15 @@ export interface Kalla {
   uppdatering?: string;
   /** Koladas egen källformulering, ordagrant ur indikatorbeskrivningen. */
   kolada_kalla?: string;
+  /** Databasen uppgiften är hämtad ur, när det inte är källan själv: "Vården i siffror". */
+  via?: string;
 }
 
 /** Källa i ett kapitels källförteckning: som Kalla, plus antal indikatorer som vilar på den. */
 export interface KallaRef extends Omit<Kalla, "kolada_kalla"> {
   n_indikatorer?: number;
+  /** Leveransväg som bara gäller de tillagda öppna måtten, inte rapportens egna. */
+  oppen?: boolean;
 }
 
 /** En påverkansfaktor: kort etikett, förklaring och vid behov en hänvisning. */

@@ -184,7 +184,7 @@ Samma sak heter alltid samma sak.
 | Begrepp | Betyder | Används inte |
 |---|---|---|
 | rapporten | Hela HoS-rapporten | – |
-| kapitel | Ett av rapportens delar (SKR-kapitlen 1–6, Akutflöde …) | område, rapport (om delen), del |
+| kapitel | Ett av rapportens delar (Säker vård, Akutflöde …) | område, rapport (om delen), del |
 | avsnitt | Grupp av indikatorer inom ett kapitel | del, sektion |
 | indikator | Ett mått med graf | KPI, nyckeltal (i rubriker) |
 | sammanfattning | Sidan som sammanfattar alla kapitel | helhetsvy, samtliga rapporter |
@@ -196,10 +196,17 @@ Samma sak heter alltid samma sak.
 
 | Text | Längd | Regel |
 |---|---|---|
-| Det viktigaste | ≤ 6 punkter, en mening var | En sak per punkt. Valda med regler: statusbyte, bästa och sämsta placering, största rörelse, nått eller lämnat topp 3. Varje punkt slutar med länk till indikatorn. |
+| Det viktigaste | ≤ 6 punkter, en mening var | En sak per punkt, med både det som går bra och det som behöver bli bättre. Kapitel med skrivna texter (textbanken, nedan) har egna punkter, och den första syns på sammanfattningen. Övriga får punkter valda med regler: statusbyte, bästa och sämsta placering, största rörelse, nått eller lämnat topp 3. Varje punkt slutar med länk till indikatorn. |
 | Avsnittets dek | 1–2 meningar | Vad som skiljer avsnittet ut. Ingen statusräkning (den står i översikten). |
-| Indikatorns analys | 2–4 meningar | Ordning för rankade mått: läge och mål, utveckling, relativt riket och övriga. Börjar inte med siffror som redan står i nyckeltalsraden. Kompletterar grafen, beskriver den inte. |
+| Indikatorns analys | 2–4 meningar | Skriven text: det viktigaste om saken först, sedan jämförelsen och utvecklingen, sist vad det betyder. Högst två eller tre tal per mening. Beräknad text har fast ordning: läge och mål, utveckling, relativt riket och övriga. Kompletterar grafen, beskriver den inte. |
 | Proveniens | Textram kring texten | Textramen (`rapport/Textram.tsx`, samma för AI-analysen och verksamhetens kommentar, 2026-10-08): en faktaruta som i en tryckt rapport: svag ton #F2F3EF strax mörkare än sidan, ingen kant, ingen skugga, radie 3 px, inre marginaler 18/26/22 px. Rutan står i textspalten och texten inuti får 48 px längre rader än brödtexten (i smala fönster samma). Överst etiketten som kicker (versaler, `typ.roll.not` 600, spärrad, `farg.fokus`) med ikon, till höger uppgifter i `farg.black` eller en länk i 600 `farg.fokus` med pil. AI-analysen: `✦ AI-ANALYS` och `Så skapas texten →` (Om statistiken). Texten därunder i `typ.roll.brod`. En märkning per text. |
+
+**Textbanken (2026-12-22).** Årets texter i kapitlen på öppna data är skrivna mått för mått och ligger i `R/teman/oppen/texter/`, en fil per kapitel: punkterna under Det viktigaste, avsnittens inledningar och måttens analyser. Varje mått har ett avtryck av sina siffror i `avtryck.csv`. Stämmer avtrycket inte längre visas den beräknade texten, så en skriven text kan aldrig beskriva gamla siffror.
+
+1. Ändra texten i kapitlets md-fil. Rubrikerna med id ska stå kvar.
+2. Kör `Rscript R/teman/oppen/godkann-texter.R`. Skriptet prövar varje tal mot datan, att punkterna är en mening var och att alla mått har text, och skriver avtrycken.
+3. Läs om påståendena i ord mot datan. Skriptet ser bara siffror, inte om "ökat tre år i rad" stämmer.
+4. Kör `Rscript R/uppdatera-texter.R`, som lägger in texterna och exporterar.
 
 ---
 
@@ -211,7 +218,7 @@ Samma sak heter alltid samma sak.
 |---|---|---|
 | 1 | Brandlist | `farg.fokus` som yta, 48 px, vit logotyp 22 px och "HoS-rapport" i `typ.roll.granssnitt` 600 vitt. Enda gröna ytan i produkten. |
 | 2 | Masthead | Kicker "Region Halland · Analys", titel "Hälso- och sjukvården i Halland" (`typ.roll.titel`), ingress ≤ 3 meningar (`typ.roll.ingress`). |
-| 3 | Läget just nu | Blockrubrik, statusrutan i storlek `lage` (5.10) som är summan av kapitelradernas rutor (varje kapitel räknas i den tidsupplösning det öppnas i, 4.5), länk "Läs sammanfattningen". Listan per kategori grupperas per kapitel i två spalter. |
+| 3 | Läget just nu | Blockrubrik, tidsvalet År eller Senaste månad (4.4), statusrutan i storlek `lage` (5.10) som är summan av kapitelradernas rutor (varje kapitel räknas i den tidsupplösning det öppnas i, 4.5), länk "Läs sammanfattningen". Rutorna räknar SKR-rapportens egna indikatorer och de interna kapitlens, inte de tillagda öppna måtten (2026-12-17): läget ska betyda samma sak när kapitlen byggs ut. En mening under rutan säger det, och kapitlens rutor skriver "Status för 10 av 60 indikatorer". Listan per kategori grupperas per kapitel i två spalter. |
 | 4 | Kapitelförteckning | Per tema: temanamn (`typ.roll.avsnitt`) och en mening (`typ.roll.granssnitt`, `farg.text2`). Per kapitel: nummer (`farg.fokus`), namn (`typ.roll.indikator`), dek högst två rader (`typ.roll.granssnitt`) och till höger statusrutan (5.10, 320 px). Ingen metarad (borttagen 2026-10-08): vad siffrorna gäller står i statusrutans rubrikrad. Hela raden är en länk; hover stryker under namnet, utom när pekaren står på statusrutan. |
 | 5 | Sidfot | Om rapporten · Begrepp · Så läser du rapporten · Publicerad {datum}. `typ.roll.not`. Brandlisten är `header` och sidfoten `footer`, båda utanför `main`. |
 
@@ -221,7 +228,7 @@ Inga vänsterkanter, topplinjer, källtaggar ("Öppen data") eller fyrfältsfakt
 
 | # | Block | Spec |
 |---|---|---|
-| 1 | Masthead | Kicker, titel "Sammanfattning", dek, uppdateringsrutan (5.11). Ingen metarad. |
+| 1 | Masthead | Kicker, titel "Sammanfattning", dek, tidsvalet (4.4), uppdateringsrutan (5.11). Ingen metarad. |
 | 2 | Det viktigaste | ≤ 6 punkter över alla kapitel |
 | 3 | Kapitel för kapitel | Per kapitel: nummer + namn (`typ.roll.avsnitt`), dek, statusruta (5.10), 2–3 huvudpunkter, länk "Läs kapitlet". Inga indikatorblock, inga grafer. |
 | 4 | Om statistiken | Länk till begreppslista och läsanvisning |
@@ -232,7 +239,7 @@ Mål: ≤ 3 skärmhöjder i 1440 × 900.
 
 | # | Block | Spec |
 |---|---|---|
-| 1 | Masthead | Logotyp 28 px · kicker (temat) · titel · 2 px `farg.fokus` linje under titeln (enda linjen i flödet) · dek ≤ 2 meningar. Ingen metarad (borttagen 2026-10-08; källan står under Om statistiken och vid varje figur). Finns fler tidsupplösningar visas väljaren under deken (5.4). |
+| 1 | Masthead | Logotyp 28 px · kicker (temat) · titel · 2 px `farg.fokus` linje under titeln (enda linjen i flödet) · dek ≤ 2 meningar. Ingen metarad (borttagen 2026-10-08; källan står under Om statistiken och vid varje figur). Finns hela kapitlet i fler tidsupplösningar (Akutflöde) visas väljaren under deken (5.4); kapitlen på öppna data har där rapportens tidsval, År eller Senaste månad (4.4). |
 | 2 | Det viktigaste | ≤ 6 punkter (3.4) |
 | 3 | Läget i korthet | Översiktstabellen (5.8) |
 | 4 | Avsnitt | Nummer + rubrik (`typ.roll.avsnitt`), dek (`typ.roll.ingress`, `farg.text2`), sedan indikatorerna. Ett kapitel utan avsnitt visar indikatorerna direkt. |
@@ -252,11 +259,31 @@ Mål: ≤ 1,3 skärmhöjder i 1440 × 900 med fördjupningen stängd.
 
 **Gränsval (2026-10-14).** En indikator med varianter (samma mått med gränsen 30, 60 eller 90 dagar) får mellan rubrikraden och analysen raden `Väntat högst` + segmentkontroll (samma form som figurens vyval) + den valda gränsens förklaring i 600 `farg.fokus` (`Vårdgarantin`, `Skuggmått 2028`). Valet byter analystext, figur, undertitel och status; en variant utan beslutat mål har ingen statusmarkör. Standardvarianten (lagens gräns) styr Läget i korthet och Det viktigaste. Gränser är aldrig egna indikatorer.
 
+**Tidsval för hela rapporten (2026-12-17).** Raden `Visa` med segmentkontrollen `År | Senaste månad` (`rapport/Tidsval.tsx`) står i Läget just nu på startsidan, i sammanfattningen och under deken i kapitlen på öppna data. Valet gäller hela rapporten och följer med mellan sidorna och i länkar.
+
+- Nästan alla öppna mått finns per år, ungefär vart tredje också per kvartal eller månad. Därför byter inte kapitlet innehåll: varje mått visar sin senaste månad, annars sitt senaste kvartal, och mått som bara finns per år står kvar med året. Inget kapitel töms.
+- Status, Läget i korthet, Det viktigaste, figurerna, chatten och exporten följer med. Samma indikatorer räknas i båda lägena.
+- En mening bredvid väljaren säger hur många mått som byter och hur långt de sträcker sig.
+- Det viktigaste börjar då med högst tre rörelser i plats sedan samma månad året före, minst tre platser, bara bland rapportens egna indikatorer. Kvartal och tillagda mått lyfts inte där: med små grupper hoppar platsen utan att vården har ändrats. Sedan kommer textbankens punkter om mått som fortfarande visar året. Blir det färre än tre punkter fyller reglerna på.
+
+**Periodval och källval i figuren (2026-12-17).** Valen för ett enskilt mått står i figuren, mellan undertiteln och plotytan, en rad var med lika breda etiketter (`figur/Figurval.module.css`).
+
+| Rad | Visas när | Innehåll |
+|---|---|---|
+| `Period` | Måttet finns i mer än en period | Segmentkontroll, längsta perioden först (År, Kvartal, Månad). Bredvid i `farg.black`: hur långt perioden räcker och om det finns nyare värden i en annan ("Till och med 2025. Per månad finns värden till och med oktober 2026."). |
+| `Källa` | Två källor ger olika tal för samma mått | Segmentkontroll, en kort förklaring i 600 `farg.fokus` och knappen "Så skiljer sig källorna" med förklaring och jämförelsetabell. |
+
+- Förvalet är året, eller den senaste perioden när rapporten står på Senaste månad. Figurens eget val ändrar inte Läget i korthet, Det viktigaste, sammanfattningen eller startsidan.
+- Valet byter värde, status, analys, figur och fördjupning. Visning, fästa regioner och vald källa följer med när perioden byts.
+- Månad och kvartal jämförs med samma period året före, också i Läget i korthet för mått som bara finns per månad.
+- Ett mått utan årsvärden står i kapitlet med sin egen period och har ingen periodrad.
+- Interna kapitel med hela innehållet i flera upplösningar (Akutflöde) behåller väljaren under deken (5.4).
+
 Status visas en gång (rubrikraden). Nyckeltalsraden (`71,4 % · plats 4 av 21 · 2025`) används inte (2026-10-08): värde, plats och period står i analysen, figuren och Läget i korthet. Indikatornamnet står i rubriken och som figurens titel, så att figuren står på egna ben när den förstoras, laddas ned eller klistras in i en presentation.
 
 ### 4.5 Ram: verktygsrad, positionsrad, innehållsförteckning
 
-En adress utan tidsupplösning öppnar kapitlet i månadsvyn om den finns, annars i den vy som har kapitlet. Startsidans rader och mätare följer samma regel.
+En adress utan tidsupplösning öppnar kapitlen på öppna data i årsvyn, den enda de har, och de interna i månadsvyn om den finns, annars i den vy som har kapitlet. Startsidans rader och mätare följer samma regel.
 
 
 | Del | Spec |

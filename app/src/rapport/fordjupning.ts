@@ -87,7 +87,9 @@ export function fordjupningTexter(kpi: KpiModell, kap: KapitelModell, vy: VyId):
     if (k.huvudman) kalla.push({ etikett: "Huvudman", varde: k.huvudman });
     const takt = k.uppdatering ?? info?.takt;
     if (takt) kalla.push({ etikett: "Uppdateras", varde: takt });
-    kalla.push({ etikett: "Vägen till rapporten", varde: [k.namn, ...kap.leverans.map((l) => l.namn), "rapporten"].join(" › ") });
+    // Måtten ur en öppen databas anger den; rapportens egna följer kapitlets leveransväg
+    const vag = k.via ? [k.via] : kap.leverans.filter((l) => !l.oppen).map((l) => l.namn);
+    kalla.push({ etikett: "Vägen till rapporten", varde: [k.namn, ...vag, "rapporten"].join(" › ") });
   } else if (info) {
     kalla.push({ etikett: "Primärkälla", varde: info.kalla });
     kalla.push({ etikett: "Uppdateras", varde: info.takt });

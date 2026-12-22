@@ -41,6 +41,49 @@
     color: var(--farg-yta);
   }
 
+  /* Fråga om rapporten (chatten, försök december 2026): menyknappens form,
+     i vitt på brandlistens gröna yta */
+  .chattknapp {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--rum-2);
+    margin-inline-start: auto;
+    block-size: var(--komponent-menyknapp-hojd);
+    padding-inline: var(--rum-3);
+    background: none;
+    border: var(--komponent-menyknapp-ram) solid rgba(255, 255, 255, 0.6);
+    font-family: var(--typ-granssnitt-familj);
+    font-size: var(--typ-granssnitt-storlek);
+    line-height: var(--typ-granssnitt-radhojd);
+    font-weight: var(--typ-granssnitt-viktStark);
+    color: var(--farg-yta);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .chattknapp:hover,
+  .chattknapp[aria-expanded="true"] {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: var(--farg-yta);
+  }
+
+  .chattknapp:focus-visible {
+    outline: var(--komponent-fokusring-bredd) solid var(--farg-yta);
+    outline-offset: var(--komponent-fokusring-avstand);
+  }
+
+  @media (max-width: 479px) {
+    .chattknappLang {
+      display: none;
+    }
+  }
+
+  @media print {
+    .chattknapp {
+      display: none;
+    }
+  }
+
   /* ── Spalten: main och sidfoten är lika breda ── */
   .bredd {
     max-width: var(--spalt);
@@ -107,8 +150,25 @@
     font-weight: var(--typ-figurtitel-vikt);
   }
 
+  .tidsval,
   .lagematare {
     margin-top: var(--rum-4);
+  }
+
+  /* Årets siffror tonas ned medan senaste månad hämtas */
+  .hamtar [data-statusruta] {
+    opacity: 0.45;
+  }
+
+  /* Vad läget räknar, i samma svärta som övrig text */
+  .lagetext {
+    margin: var(--rum-4) 0 0;
+    max-width: var(--matt-text);
+    font-family: var(--typ-granssnitt-familj);
+    font-size: var(--typ-granssnitt-storlek);
+    line-height: var(--typ-granssnitt-radhojd);
+    color: var(--farg-black);
+    text-wrap: pretty;
   }
 
   .lagelank {

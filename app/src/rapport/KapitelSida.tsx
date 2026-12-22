@@ -39,10 +39,12 @@ export interface KapitelSidaProps {
   redigera?: boolean;
   /** Montera figurerna först nära skärmen. Förval: sant. */
   latFigur?: boolean;
+  /** Väljaren År eller Senaste månad (rapport/Tidsval), i kapitlen på öppna data. */
+  tidsval?: ReactNode;
 }
 
 export default function KapitelSida({
-  kapitel, vy, vyer = [], onVy, redigera = false, latFigur = true,
+  kapitel, vy, vyer = [], onVy, redigera = false, latFigur = true, tidsval,
 }: KapitelSidaProps): ReactNode {
   const d = useMemo(() => byggDisposition(kapitel), [kapitel]);
   const kpier = useMemo(() => new Map(kapitel.kpier.map((k) => [k.id, k])), [kapitel]);
@@ -57,8 +59,10 @@ export default function KapitelSida({
 
   const indikator = (x: DispIndikator) => {
     const kpi = kpier.get(x.id);
+    // Måttets egen period i nyckeln: ett byte till Senaste månad börjar om i de
+    // figurer som byter värde, och de som bara finns per år står kvar som de är
     return kpi ? (
-      <Indikator key={x.id} kpi={kpi} kapitel={kapitel} nummer={x.nummer} vy={vy} redigera={redigera} latFigur={latFigur} />
+      <Indikator key={`${x.id}:${kpi.vy ?? ""}`} kpi={kpi} kapitel={kapitel} nummer={x.nummer} vy={vy} redigera={redigera} latFigur={latFigur} />
     ) : null;
   };
 
@@ -66,7 +70,7 @@ export default function KapitelSida({
     <article className={s.kapitel} data-kapitelsida={kapitel.id}>
       <Masthead logotyp kicker={kapitelKicker(kapitel)} titel={kapitel.namn} dek={kapitelDek(kapitel)}
         uppdatering={<Uppdatering falt={uppdateringsFalt(manifestPost, false, undefined, kapitel.period)} />}>
-        {onVy && <TidsupplosningVal vyer={vyer} aktiv={vy} onByt={onVy} />}
+        {tidsval || (onVy && <TidsupplosningVal vyer={vyer} aktiv={vy} onByt={onVy} />)}
       </Masthead>
 
       <DetViktigaste punkter={punkter} />

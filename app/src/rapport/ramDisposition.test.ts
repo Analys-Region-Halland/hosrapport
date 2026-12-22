@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { KapitelModell, KpiModell } from "../data/modell";
 import { KAPITELBLOCK } from "../nav/route";
 import { normalisera } from "../data/normalisera";
-import { kapitelIndex, vyForKapitel } from "./ramData";
+import { kapitelIndex, oppningsvy, vyForKapitel } from "./ramData";
 import { byggDisposition, hittaPosition, positionsdelar } from "./ramDisposition";
 
 const data = (fil: string) => JSON.parse(readFileSync(fileURLToPath(new URL(`../../public/data/${fil}`, import.meta.url)), "utf8"));
@@ -24,12 +24,16 @@ describe("disposition", () => {
 
   it("numrerar avsnitt och indikatorer som rapporten", () => {
     expect(tillg.avsnitt.map((a) => `${a.nummer} ${a.namn}`)).toEqual([
-      "1 Primärvårdens tillgänglighet",
+      "1 Primärvården",
       "2 Vårdgarantin i specialiserad vård",
-      "3 Psykiatrisk vård",
-      "4 Standardiserade vårdförlopp vid cancer",
+      "3 Första besök, område för område",
+      "4 Operation, område för område",
+      "5 Cancervårdens ledtider",
+      "6 Psykiatri för vuxna och barn",
+      "7 Akutmottagning och ambulans",
+      "8 Syn och sömnapné",
     ]);
-    expect(tillg.avsnitt[1].indikatorer.map((x) => x.nummer)).toEqual(["2.1", "2.2", "2.3", "2.4"]);
+    expect(tillg.avsnitt[1].indikatorer.slice(0, 4).map((x) => x.nummer)).toEqual(["2.1", "2.2", "2.3", "2.4"]);
     expect(tillg.indikatorer).toEqual([]);
   });
 
@@ -38,7 +42,7 @@ describe("disposition", () => {
       "2 Vårdgarantin i specialiserad vård",
       "2.3 Väntande högst 90 dagar på operation/åtgärd i specialiserad vård",
     ]);
-    expect(positionsdelar(tillg, "tillg-psykiatri").map((d) => d.text)).toEqual(["3 Psykiatrisk vård"]);
+    expect(positionsdelar(tillg, "tillg-psykiatri").map((d) => d.text)).toEqual(["6 Psykiatri för vuxna och barn"]);
   });
 
   it("ovanför första blocket och för okänt block visas kapitlets namn", () => {
@@ -83,18 +87,27 @@ describe("kapitellistan ur manifestet", () => {
   it("kapitlen i årsvyns ordning med sina vyer", () => {
     expect(index.kapitel.map((k) => k.id)).toEqual([
       "skr-syn-pa-varden", "skr-tillganglighet", "skr-saker-vard", "skr-kunskapsbaserad",
-      "skr-sjukdomsforekomst", "skr-kostnader", "akutflode", "tillganglighet",
+      "skr-sjukdomsforekomst", "befolkningens-halsa", "skr-kostnader", "personal-och-vardplatser",
+      "akutflode", "tillganglighet",
     ]);
     expect(index.kapitel.find((k) => k.id === "tillganglighet")?.vyer).toEqual(["manad"]);
     expect(index.kapitel.find((k) => k.id === "akutflode")?.vyer).toEqual(["dag", "vecka", "manad", "kvartal", "ar"]);
-    expect(index.kapitel.find((k) => k.id === "skr-kostnader")?.vyer).toEqual(["ar"]);
+    // Kapitlen på öppna data finns bara i årsvyn: månad och kvartal väljs i figuren
+    for (const kap of index.kapitel.filter((k) => !["akutflode", "tillganglighet"].includes(k.id))) expect(kap.vyer, kap.id).toEqual(["ar"]);
     expect(index.period.ar).toBe("2025");
   });
 
   it("vyForKapitel faller tillbaka på standardvyn och okänt kapitel ger undefined", () => {
     expect(vyForKapitel(index, "akutflode", "manad")).toBe("manad");
-    expect(vyForKapitel(index, "skr-kostnader", "manad")).toBe("ar");
+    expect(vyForKapitel(index, "skr-kostnader", "vecka")).toBe("ar");
     expect(vyForKapitel(index, "finns-inte", "ar")).toBeUndefined();
+  });
+
+  it("öppningsvyn är året för kapitlen på öppna data och månaden för de interna", () => {
+    expect(oppningsvy(index, "skr-tillganglighet")).toBe("ar");
+    expect(oppningsvy(index, "akutflode")).toBe("manad");
+    expect(oppningsvy(index, "tillganglighet")).toBe("manad");
+    expect(oppningsvy(index, "finns-inte")).toBeUndefined();
   });
 
   it("tål ett tomt eller trasigt manifest", () => {

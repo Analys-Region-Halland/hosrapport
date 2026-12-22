@@ -6,6 +6,10 @@
     row-gap: var(--rum-5);
   }
 
+  .del {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
   .del > * + * {
     margin-block-start: var(--rum-2);
   }

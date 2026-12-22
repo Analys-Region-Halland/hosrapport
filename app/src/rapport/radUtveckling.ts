@@ -2,7 +2,8 @@
 // radens hovringskort. Rena funktioner. Tillägg 2026-10-08.
 //
 // - Förändringen räknas mot föregående period med värde för fokusenheten
-//   (för årsdata föregående år), och står inom parentes efter värdet.
+//   (för årsdata föregående år), och står inom parentes efter värdet. Mått
+//   med egen period i ett årskapitel jämförs med samma månad året före.
 // - Platsen per period räknas bland regionerna med värde den perioden, med
 //   indikatorns riktning (lågt är bäst när riktningen är "lag", annars högt).
 //   Lika värden delar plats (1, 2, 2, 4). Senaste periodens plats tas från R
@@ -79,6 +80,18 @@ function platsBland(varden: Map<string, number>, id: string, lagBast: boolean): 
   return battre + 1;
 }
 
+/**
+ * Posten den senaste jämförs med: den föregående, eller samma period året före
+ * för mått som bara finns per månad i ett årskapitel (säsonger, och samma
+ * jämförelse som analystexten gör). Saknas den gäller den föregående.
+ */
+function foregaende<T extends { period: string }>(poster: T[], egenPeriod: boolean): T | null {
+  if (poster.length < 2) return null;
+  const sist = poster[poster.length - 1].period;
+  const aretFore = `${Number(sist.slice(0, 4)) - 1}${sist.slice(4)}`;
+  return (egenPeriod ? poster.find((post) => post.period === aretFore) : undefined) ?? poster[poster.length - 2];
+}
+
 /** Utvecklingen för en indikators fokusenhet. */
 export function radUtveckling(kpi: KpiModell, kap: KapitelModell): RadUtveckling {
   const fokus = kpi.serier[kpi.fokus];
@@ -132,11 +145,12 @@ export function radUtveckling(kpi: KpiModell, kap: KapitelModell): RadUtveckling
     }
   }
 
+  const egenPeriod = kpi.vy !== undefined && kpi.vy !== "ar";
   const senaste = serie[serie.length - 1] ?? null;
-  const foreg = serie.length > 1 ? serie[serie.length - 2] : null;
+  const foreg = foregaende(serie, egenPeriod);
   const forandring = senaste && foreg ? senaste.varde - foreg.varde : null;
   const plats = platser[platser.length - 1] ?? null;
-  const foregPlats = platser.length > 1 ? platser[platser.length - 2] : null;
+  const foregPlats = foregaende(platser, egenPeriod);
   const platsForandring = plats && foregPlats ? foregPlats.plats - plats.plats : null;
   const battre = forandring === null || forandring === 0 || kpi.riktning === "neutral"
     ? null

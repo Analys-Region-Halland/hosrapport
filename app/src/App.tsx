@@ -1,18 +1,23 @@
 import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import BegreppSida from "./begrepp/BegreppSida";
-import { KAPITELVY, skrivOmGammalt, START, STANDARDVY, type Route } from "./nav/route";
-import { navigera, registreraAnkarUppslag, useRouteTillstand } from "./nav/useRoute";
+import { skrivOmGammalt, START, type Route, type Tidslage } from "./nav/route";
+import { navigera, registreraAnkarUppslag, useRouteTillstand, useTidslage } from "./nav/useRoute";
 import KapitelSida from "./rapport/KapitelSida";
 import OmRapporten from "./rapport/OmRapporten";
 import Ram from "./rapport/Ram";
 import {
-  hittaKapitelForBlock, kapitelForBlockICache, useAllaKapitel, useKapitel, useKapitelIndex, vyForKapitel,
+  harSenaste, hittaKapitelForBlock, kapitelForBlockICache, oppningsvy, useAllaKapitel, useKapitel, useKapitelIndex, vyForKapitel,
   type KapitelIndex,
 } from "./rapport/ramData";
 import { Laddar } from "./rapport/Laddar";
 import SaLaserDu from "./rapport/SaLaserDu";
 import Sammanfattning from "./rapport/Sammanfattning";
+import { TIDSHINT, tidshint } from "./rapport/tidslage";
+import Tidsval from "./rapport/Tidsval";
 import StartSida from "./start/StartSida";
+
+/** Ett byte av tidsläge: sidan och fokus står still, och bakåt ångrar bytet. */
+const UTAN_HOPP = { rulla: false, fokus: false };
 
 // ════════════════════════════════════════════════════════════
 //  App: väljer mellan nya och gamla rapporten (docs/arkitektur.md avsnitt 2).
@@ -46,8 +51,8 @@ export default function App() {
 //    #/om                    om rapporten
 //  Startsidan ritar egna landmärken (header, main, footer); ramen lägger
 //  main runt övriga sidor. Kapitelraderna på startsidan är länkar.
-//  Saknar adressen vy öppnas ett kapitel i månadsvyn om den finns, annars i
-//  en vy som har kapitlet (KAPITELVY; routern säger utanVy).
+//  Saknar adressen vy öppnas kapitlen på öppna data i årsvyn och de interna i
+//  månadsvyn (rapport/ramData.ts oppningsvy; routern säger utanVy).
 // ════════════════════════════════════════════════════════════
 
 function NyApp() {
@@ -56,12 +61,15 @@ function NyApp() {
   const { index, fel: indexFel } = useKapitelIndex();
 
   // Ett kapitel visas bara i en vy där det finns; annars byts vyn eller (okänt kapitel) startsidan.
-  // Saknade adressen vy öppnas kapitlet i månadsvyn om den finns (KAPITELVY, gamla utils/vyval.ts).
-  const onskadVy = t.utanVy ? KAPITELVY : route.sida === "kapitel" ? route.vy : STANDARDVY;
-  const kapitelVy = route.sida === "kapitel" && index ? vyForKapitel(index, route.id, onskadVy) : undefined;
+  // Saknade adressen vy öppnas kapitlet i sin egen öppningsvy (rapport/ramData.ts).
+  const kapitelVy = route.sida === "kapitel" && index
+    ? (t.utanVy ? oppningsvy(index, route.id) : vyForKapitel(index, route.id, route.vy))
+    : undefined;
   const giltigt = route.sida === "kapitel" && kapitelVy === route.vy;
-  const kap = useKapitel(giltigt ? route.vy : null, giltigt ? route.id : null);
-  const alla = useAllaKapitel(route.sida === "sammanfattning" ? route.vy : null);
+  // Tidsläget, året eller senaste månaden, gäller hela rapporten (rapport/tidslage.ts)
+  const tid = useTidslage();
+  const kap = useKapitel(giltigt ? route.vy : null, giltigt ? route.id : null, tid);
+  const alla = useAllaKapitel(route.sida === "sammanfattning" ? route.vy : null, tid);
 
   useEffect(() => {
     if (route.sida !== "kapitel" || !index || kapitelVy === route.vy) return;
@@ -69,6 +77,12 @@ function NyApp() {
   }, [route, index, kapitelVy]);
 
   useGamlaAnkare(ankare, index);
+
+  // Blocket och figurens läge hör till det förra tidsläget och följer inte med
+  const bytKapitletsTid = (ny: Tidslage) => {
+    if (route.sida !== "kapitel") return;
+    navigera({ sida: "kapitel", id: route.id, vy: route.vy, tid: ny, ...(route.red ? { red: true } : {}) }, UTAN_HOPP);
+  };
 
   const sidtitel = titelFor(route, index);
   useEffect(() => {
@@ -107,6 +121,9 @@ function NyApp() {
             vyer={vyer}
             onVy={(vy) => navigera({ ...route, vy }, { fokus: false })}
             redigera={route.red === true}
+            tidsval={harSenaste(route.id, route.vy) && (
+              <Tidsval aktiv={tid} hamtar={!kap.klar} hint={tidshint(kap.kapitel, kap.vy ?? route.vy)} onByt={bytKapitletsTid} />
+            )}
           />
         ) : (
           <Laddar fel={kap.fel} />
@@ -116,7 +133,12 @@ function NyApp() {
       case "sammanfattning":
         klar = alla.kapitel !== null;
         sida = alla.kapitel ? (
-          <Sammanfattning key="sammanfattning" kapitel={alla.kapitel} vy={route.vy} />
+          <Sammanfattning
+            key="sammanfattning"
+            kapitel={alla.kapitel}
+            vy={route.vy}
+            tidsval={<Tidsval aktiv={tid} hamtar={alla.hamtar} hint={TIDSHINT[tid]} onByt={(ny) => navigera({ ...route, tid: ny }, UTAN_HOPP)} />}
+          />
         ) : (
           <Laddar fel={alla.fel} />
         );
@@ -171,7 +193,7 @@ function useGamlaAnkare(ankare: string | null, index: KapitelIndex | null): void
     hittaKapitelForBlock(index, ankare).then((kap) => {
       if (avbruten) return;
       const till = kap ? skrivOmGammalt(ankare, { kapitelFor: () => kap }) : null;
-      // Gamla ankare har ingen vy: kapitlet öppnas enligt KAPITELVY
+      // Gamla ankare har ingen vy: kapitlet öppnas i sin öppningsvy
       navigera(till ?? START, { ersatt: true, fokus: false, utanVy: true });
     });
     return () => {

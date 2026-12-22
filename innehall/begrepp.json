@@ -7,8 +7,8 @@
       "AI-analyser",
       "AI-analyserna"
     ],
-    "kort": "Text som skrivs automatiskt med fasta regler ur rapportens data, till exempel indikatorernas analyser och punkterna under Det viktigaste.",
-    "lang": "Reglerna bestämmer vad texten tar upp och i vilken ordning: läget och målet, utvecklingen över tid och jämförelsen med riket och övriga regioner. Samma läge beskrivs därför alltid på samma sätt, och texten formuleras inte fritt från fall till fall. Den beskriver vad datan visar, inte varför. Förklaringar och sammanhang står i fördjupningen och i verksamhetens kommentar.",
+    "kort": "Text som skrivs av en språkmodell eller räknas fram med fasta regler ur rapportens data, till exempel indikatorernas analyser och punkterna under Det viktigaste.",
+    "lang": "Årets texter i kapitlen på öppna data är skrivna av en språkmodell, och varje tal i dem har prövats mot datan. En sådan text visas bara så länge siffrorna är desamma som när den skrevs. Annars räknas texten fram med fasta regler. Det gäller också månader, kvartal och den interna uppföljningen. Möjliga förklaringar i texterna är inte granskade av verksamheten. Mer sammanhang står i fördjupningen och i verksamhetens kommentar.",
     "se_aven": [
       "plats-bland-regionerna",
       "rikssnitt"

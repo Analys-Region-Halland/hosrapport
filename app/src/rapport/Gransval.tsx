@@ -8,6 +8,7 @@
 
 import { useId, type ReactNode } from "react";
 import type { KpiVarianter } from "../data/modell";
+import Segmentval from "../ui/Segmentval";
 import s from "./Gransval.module.css";
 
 export interface GransvalProps {
@@ -23,14 +24,7 @@ export default function Gransval({ varianter, aktiv, onByt }: GransvalProps): Re
   return (
     <div className={s.rad} data-gransval="">
       <span id={etikettId} className={s.etikett}>{varianter.etikett}</span>
-      <div role="group" aria-labelledby={etikettId} className={s.grupp}>
-        {varianter.val.map((val) => (
-          <button key={val.id} type="button" className={s.knapp} aria-pressed={val.id === aktiv}
-            onClick={() => { if (val.id !== aktiv) onByt(val.id); }} data-grans={val.id}>
-            {val.etikett}
-          </button>
-        ))}
-      </div>
+      <Segmentval val={varianter.val} aktiv={aktiv} onByt={onByt} etikettId={etikettId} />
       {vald?.beskrivning && <span className={s.beskrivning} aria-live="polite">{vald.beskrivning}</span>}
     </div>
   );

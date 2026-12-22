@@ -2,8 +2,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { kontraktVersion, valideraKontrakt, valideraKontraktV2 } from "./kontrakt";
-import type { RaManifest } from "./kontrakt";
-import { HALLAND_ID, RIKET_ID } from "./modell";
+import type { RaManifest, RaSektion } from "./kontrakt";
+import { HALLAND_ID, RIKET_ID, vyFor } from "./modell";
 import type { KapitelModell, Punkt, VyId } from "./modell";
 import { arKronor, fyllLuckor, nastaPeriod, normalisera, periodRutnat, platser, reservkalla } from "./normalisera";
 import { antalMeningar } from "../charts/text";
@@ -30,15 +30,33 @@ function allaTal(v: unknown, ut: number[] = []): number[] {
 }
 
 describe("datafilerna", () => {
-  it("manifestet och de tolv kapitelfilerna är tretton filer som hänger ihop", () => {
-    const filer = readdirSync(DATA).filter((f) => f.endsWith(".json"));
-    expect(filer).toHaveLength(13);
+  it("manifestet listar precis de kapitelfiler som finns", () => {
     const manifest = las("index.json") as RaManifest;
     expect(kontraktVersion(manifest)).toBe(1);
     const listade = Object.entries(manifest)
       .filter(([vy]) => vy !== "kontrakt_version")
       .flatMap(([vy, m]) => (typeof m === "object" ? m.sektioner.map((s) => `${vy}-${s.id}.json`) : []));
-    expect(listade.sort()).toEqual(kapitelfiler);
+    // Periodfilerna (hor_till) är inga kapitel: figuren hämtar dem när läsaren byter period
+    const kapitel = kapitelfiler.filter((fil) => !(las(fil) as RaSektion).hor_till);
+    expect(kapitel.length).toBeLessThan(kapitelfiler.length);
+    expect(listade.sort()).toEqual(kapitel);
+  });
+
+  it("varje period läsaren kan välja finns i periodens fil, med samma senaste period", () => {
+    let antal = 0;
+    for (const fil of kapitelfiler) {
+      for (const matt of modell(fil).kpier) {
+        for (const annan of matt.upplosningar ?? []) {
+          antal += 1;
+          const post = kpi(`${annan.vy}-${modell(fil).id}.json`, annan.id);
+          const varden = post.serier[HALLAND_ID].tidsserie.filter((punkt) => punkt.varde !== null);
+          expect(varden.at(-1)?.period, `${matt.id} ${annan.vy}`).toBe(annan.till);
+          expect(post.format, matt.id).toEqual(matt.format);
+          expect(post.riktning, matt.id).toBe(matt.riktning);
+        }
+      }
+    }
+    expect(antal).toBeGreaterThan(100);
   });
 });
 
@@ -81,7 +99,7 @@ describe.each(kapitelfiler)("normalisera %s", (fil) => {
       }
     };
     for (const k of kap.kpier) {
-      kontrollera(Object.values(k.serier).map((s) => s.tidsserie), vy, k.id);
+      kontrollera(Object.values(k.serier).map((s) => s.tidsserie), vyFor(k, vy), k.id);
       const dagar = Object.values(k.serier).map((s) => s.dagar).filter((d): d is Punkt[] => !!d);
       if (dagar.length) kontrollera(dagar, "dag", `${k.id} dagar`);
     }

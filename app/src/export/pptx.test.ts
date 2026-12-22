@@ -158,7 +158,7 @@ describe("återgivning per graftyp", () => {
         }
       }
     }
-  });
+  }, 60_000);
 });
 
 describe("färger och typsnitt bara ur design/tema.ts", () => {

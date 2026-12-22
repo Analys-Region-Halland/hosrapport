@@ -6,7 +6,7 @@
 // laddning.ts läser råformatet; all annan kod läser KapitelModell (modell.ts).
 // Kontrakt v2 är parkerat med WP8 (arkitektur avsnitt 5 och 8).
 
-import type { Fakta, Kalla, KallaRef, Status, VyId } from "./modell";
+import type { Fakta, Kalla, KallaRef, Not, Status, TalFormat, VyId } from "./modell";
 
 export type KontraktVersion = 1 | 2;
 
@@ -18,7 +18,10 @@ export interface RaSektionSummering {
   namn: string;
   n_kpier: number;
   n_delar: number;
+  /** Läget räknat på rapportens egna indikatorer, utan de tillagda öppna måtten. */
   status: { gron: number; gul: number; rod: number };
+  /** Så många av n_kpier är tillagda öppna mått, som inte räknas i status. */
+  n_tillagg?: number;
   /** Kapitlets egen senaste period (kontrakt v2), när den skiljer sig från vyns. */
   period?: string;
   nasta_period?: { datum: string; etikett: string };
@@ -55,6 +58,34 @@ export interface RaPunkt {
   yhat_lower?: number;
   yhat_upper?: number;
   signal?: Status;
+  /** Antalet bakom värdet, när källan anger det. */
+  n?: number;
+}
+
+/**
+ * Regionernas värden i tätt format (öppna data, R/gemensam/regional-kpi.R): en
+ * lista per region, i samma ordning som `perioder`. Ersätter kontext_serier och
+ * riket_serie, som blir för stora med 22 enheter och 70 månader per indikator.
+ */
+export interface RaRegioner {
+  perioder: string[];
+  serier: Record<string, (number | null)[]>;
+  riket?: (number | null)[];
+}
+
+/** Sjukhusen eller kommunerna under regionen, i samma ordning som regionernas perioder. */
+export interface RaUnder {
+  niva: "sjukhus" | "kommun";
+  serier: Record<string, (number | null)[]>;
+}
+
+/** Källväljaren: samma indikator ur en annan källa, med förklaring till skillnaden. */
+export interface RaVarianter {
+  etikett: string;
+  typ?: "kalla";
+  standard: string;
+  om?: string;
+  val: { id: string; etikett: string; beskrivning?: string; kpi?: RaKpi }[];
 }
 
 /** Övriga regioner (Kolada-id) som jämförelse. */
@@ -111,6 +142,21 @@ export interface RaKpi {
   riket_serie?: { period: string; etikett: string; varde: number }[];
   topp3_band?: { period: string; etikett: string; lo: number; hi: number }[];
   undernivaer?: RaUndernivaa[];
+  // ── Öppna data (R/teman/oppen/) ──
+  regioner?: RaRegioner;
+  under?: RaUnder;
+  /** Formatet när `enhet` inte räcker (dagar, kronor, två decimaler). */
+  format?: TalFormat;
+  /** Enheten i undertiteln: "procent av ordinarie arbetstid". */
+  enhetstext?: string;
+  noter?: Not[];
+  varianter?: RaVarianter;
+  /** Måttets egen period, när källan inte har kapitlets: "manad" för ett mått utan årsvärden. */
+  vy?: VyId;
+  /** De kortare perioder måttet också finns i, med dess id i den periodens fil och den senaste perioden. */
+  upplosningar?: { vy: VyId; id: string; till: string }[];
+  /** Mått som har lagts till och inte ingår i SKR:s rapport. */
+  tillagg?: boolean;
 }
 
 /** Tematisk del (avsnitt) med indikatorer i visningsordning. */
@@ -119,6 +165,8 @@ export interface RaDel {
   namn: string;
   analys: string;
   analys_rubrik?: string;
+  /** Avsnittets inledning, en eller två meningar (R/teman/oppen/texter). */
+  dek?: string;
   kpi_ids: string[];
 }
 
@@ -134,6 +182,14 @@ export interface RaSektion {
   leverans?: KallaRef[];
   kpier: RaKpi[];
   delar?: RaDel[];
+  /** Det viktigaste ur textbanken (R/teman/oppen/texter). Saknas det väljer normalisera punkterna med regler. */
+  huvudpunkter?: { text: string; kpi_id?: string; ton: "positiv" | "negativ" | "neutral" }[];
+  /** Regionernas namn per id, för serierna i tätt format. */
+  regionnamn?: Record<string, string>;
+  /** Kapitlets egen senaste period (öppna data per månad och kvartal). */
+  period?: { iso: string; text: string };
+  /** Filen hör till samma kapitel i en annan vy: måtten hämtas när läsaren byter period i figuren. */
+  hor_till?: VyId;
 }
 
 // ── Kontroll ──
@@ -144,6 +200,15 @@ const arObjekt = (v: unknown): v is Record<string, unknown> =>
 /** Vilken kontraktsversion en sektion eller ett manifest följer. Saknas fältet är det v1. */
 export function kontraktVersion(raw: unknown): KontraktVersion {
   return arObjekt(raw) && raw.kontrakt_version === 2 ? 2 : 1;
+}
+
+/** Regionernas serier i tätt format: lika många värden som perioder, annars hamnar de på fel period. */
+function regionfel(regioner: unknown, namn: string): string[] {
+  if (!arObjekt(regioner) || !Array.isArray(regioner.perioder) || !arObjekt(regioner.serier)) return [`${namn}: regioner saknar perioder eller serier`];
+  const antal = regioner.perioder.length;
+  return Object.entries(regioner.serier)
+    .filter(([, varden]) => !Array.isArray(varden) || varden.length !== antal)
+    .map(([id]) => `${namn}: regionen ${id} har fel antal värden`);
 }
 
 /**
@@ -173,6 +238,7 @@ export function valideraKontrakt(raw: unknown): string[] {
         fel.push(`${namn}: tidsserie[${j}] har ett värde som inte är ett tal`);
       }
     });
+    if (k.regioner !== undefined) fel.push(...regionfel(k.regioner, namn));
   });
   if (raw.delar !== undefined) {
     if (!Array.isArray(raw.delar)) return [...fel, "delar är inte en lista"];

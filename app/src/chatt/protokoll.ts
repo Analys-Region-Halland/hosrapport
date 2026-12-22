@@ -10,9 +10,16 @@ export interface ChattMeddelande {
   text: string;
 }
 
+/**
+ * Vad läsaren frågar om: ett kapitel (chatt/kontext.ts) eller hela rapporten
+ * från startsidan (chatt/rapportkontext.ts). Styr Claudes instruktion.
+ */
+export type ChattOmfang = "kapitel" | "rapport";
+
 export interface ChattFraga {
-  /** Kapitlets data som text (chatt/kontext.ts). */
+  /** Kapitlets eller rapportens data som text. */
   kontext: string;
+  omfang: ChattOmfang;
   /** Samtalet hittills. Första och sista meddelandet är läsarens. */
   meddelanden: ChattMeddelande[];
 }

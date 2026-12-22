@@ -87,6 +87,7 @@ export function mattOchEnhet(kpi: KpiModell, vy: VyId, indexerad = false): strin
     }
   }
   if (kpi.fakta?.matt) matt = forstaLed(kpi.fakta.matt);
+  if (kpi.enhetText) enhet = kpi.enhetText;
   if (indexerad) enhet = "index med första perioden som 100";
   enhet ??= enhetUrFormat(kpi, vy);
   return versal(enhet ? `${matt}, ${enhet}` : matt);

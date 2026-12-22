@@ -30,16 +30,16 @@ const DEK = "Vad HoS-rapporten är, vilka källor kapitlen bygger på och hur ra
 
 const VAD = [
   "HoS-rapporten är Region Hallands samlade analys av hälso- och sjukvården. Den är byggd av fristående kapitel som kan läsas var för sig. Varje kapitel redovisar sina källor indikator för indikator.",
-  "Sex kapitel återger Sveriges Kommuner och Regioners årliga Hälso- och sjukvårdsrapport, med Region Halland i förgrunden och övriga regioner som jämförelse. Indikatorerna hämtas ur Kolada, där SKR publicerar dem för rapporten, och räknas inte om här.",
-  "Kapitlet Akutflöde är ett internt analysexempel. Det följer regionens egna system per dag, vecka, månad, kvartal och år, med ett förväntat intervall i stället för placering bland regionerna.",
-  "Rapporten visar bara kapitel med inhämtad data. Tidigare områden för befolkning, folkhälsa och ekonomi är arkiverade och kan återinföras när de ska ingå igen.",
+  "Sex kapitel utgår från Sveriges Kommuner och Regioners årliga Hälso- och sjukvårdsrapport, med Region Halland i förgrunden och övriga regioner som jämförelse. SKR-rapportens egna indikatorer hämtas ur Kolada, där SKR publicerar dem för rapporten, och räknas inte om här.",
+  "De sex kapitlen är utbyggda med öppna mått från bland annat Vården i siffror, Socialstyrelsen, Folkhälsomyndigheten och SKR. Två kapitel till, om befolkningens hälsa och om personal, vårdplatser och besök, bygger helt på sådana mått. Måtten rangordnas på samma sätt som SKR-rapportens egna men räknas inte i läget på startsidan och i sammanfattningen. Där två källor ger olika tal för samma sak går det att välja källa i figuren.",
+  "Kapitlen Tillgänglighet och vårdgaranti och Akutflöde visar hur regionens egna system kan följas upp, med mål och förväntade intervall i stället för placering bland regionerna.",
 ].join("\n\n");
 
 const KALLOR_INTRO =
   "Källorna står också sist i varje kapitel, under Om statistiken, och vid varje indikator i fördjupningen under figuren.";
 
 const EXEMPELDATA = [
-  "Kapitlet Akutflöde bygger än så länge på exempeldata och inte på regionens egna siffror. Värdena tas fram med en statistisk modell som efterliknar verksamhetens mönster över året, veckan och helgerna.",
+  "Kapitlen Tillgänglighet och vårdgaranti och Akutflöde bygger än så länge på exempeldata och inte på regionens egna siffror. Värdena tas fram med en statistisk modell som efterliknar verksamhetens mönster över året, veckan och helgerna.",
   "Samma gäller undernivåerna, alltså värdena per sjukhus, avdelning, ambulansområde och ambulansstation. Avdelningarna och ambulansstationerna är påhittade. Exemplet visar hur rapporten fungerar när den interna kopplingen är på plats.",
 ].join("\n\n");
 

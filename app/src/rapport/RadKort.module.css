@@ -56,7 +56,6 @@
     line-height: 1.15;
     font-weight: 650;
     font-variant-numeric: var(--typ-siffror);
-    white-space: nowrap;
   }
   .av {
     font-size: 15px;

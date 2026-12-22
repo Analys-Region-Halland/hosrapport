@@ -1,5 +1,4 @@
-/* Gransval: segmentkontroll för indikatorns gräns, samma form som figurens
-   vyval (Figur.module.css, .flikar). */
+/* Gransval: raden med indikatorns gräns. Själva knappgruppen är ui/Segmentval. */
 @layer komponent {
   .rad {
     display: flex;
@@ -18,51 +17,11 @@
     color: var(--farg-black);
   }
 
-  .grupp {
-    display: inline-flex;
-    column-gap: 2px;
-    padding: 3px;
-    background: #F1F1EC;
-    border: 1px solid #E2E2DB;
-    border-radius: 10px;
-  }
-
-  .knapp {
-    block-size: 30px;
-    margin: 0;
-    padding-inline: var(--rum-3);
-    border: 0;
-    border-radius: 7px;
-    background: none;
-    font-family: var(--typ-not-familj);
-    font-size: var(--typ-not-storlek);
-    line-height: var(--typ-not-radhojd);
-    font-weight: var(--typ-not-viktStark);
-    color: var(--farg-text2);
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  .knapp:hover { color: var(--farg-black); background: rgb(255 255 255 / 0.6); }
-  .knapp[aria-pressed="true"] {
-    color: var(--farg-black);
-    background: var(--farg-yta);
-    box-shadow: 0 1px 2px rgb(16 32 26 / 0.12), 0 0 0 1px rgb(16 32 26 / 0.06);
-    cursor: default;
-  }
-  .knapp:focus-visible {
-    outline: var(--komponent-fokusring-bredd) solid var(--farg-fokusring);
-    outline-offset: var(--komponent-fokusring-avstand);
-  }
-
   .beskrivning {
     font-family: var(--typ-not-familj);
     font-size: var(--typ-not-storlek);
     line-height: var(--typ-not-radhojd);
     font-weight: var(--typ-not-viktStark);
     color: var(--farg-fokus);
-  }
-
-  @media print {
-    .grupp { display: none; }
   }
 }

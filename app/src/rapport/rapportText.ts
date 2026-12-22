@@ -6,7 +6,7 @@ import { lankaBegrepp } from "../begrepp/lanka";
 import { alfabetisk, BEGREPP, type Begrepp } from "../begrepp/register";
 import { periodLopande } from "../charts/text";
 import { kapitelInfo, temaForKapitel } from "../data/kapitelinfo";
-import type { KapitelModell, KpiModell, Status, VyId } from "../data/modell";
+import { vyFor, type KapitelModell, type KpiModell, type Status, type VyId } from "../data/modell";
 import { sistaMedVarde } from "../data/normalisera";
 import { datum, plats, varde } from "../design/format";
 
@@ -35,14 +35,30 @@ export function senastePeriod(kpi: KpiModell): string | undefined {
   return i >= 0 ? ts[i].period : undefined;
 }
 
-/** Kapitlets period: den senaste perioden som någon indikator har värde för. */
-export function kapitletsPeriod(kap: KapitelModell): string | undefined {
-  let max: string | undefined;
-  for (const k of kap.kpier) {
-    const p = senastePeriod(k);
-    if (p && (!max || p > max)) max = p;
+/**
+ * Kapitlets period: den senaste perioden för flest av indikatorerna, vid lika
+ * den senare. Ett enda mått med färskare värde (folkhälsoenkäten 2026) ska inte
+ * göra att alla andra ser gamla ut. Mått med egen period (en månad i ett
+ * årskapitel) räknas inte.
+ */
+export const kapitletsPeriod = (kap: KapitelModell): string | undefined =>
+  vanligastePeriod(kap.kpier.filter((matt) => !matt.vy));
+
+/** Den senaste perioden för flest av måtten, vid lika den senare. */
+export function vanligastePeriod(kpier: readonly KpiModell[]): string | undefined {
+  const antal = new Map<string, number>();
+  for (const matt of kpier) {
+    const p = senastePeriod(matt);
+    if (p) antal.set(p, (antal.get(p) ?? 0) + 1);
   }
-  return max;
+  return [...antal].sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0]))[0]?.[0];
+}
+
+/** "Årsanalys 2025", eller "Senaste värden till och med oktober 2026" i läget Senaste månad. */
+export function analysrubrik(kap: KapitelModell, vy: VyId): string {
+  if (kap.senaste && kap.period) return `Senaste värden till och med ${kap.period.text}`;
+  const p = kapitletsPeriod(kap);
+  return p ? `${ANALYSNAMN[vy]} ${periodText(p, vy)}` : ANALYSNAMN[vy];
 }
 
 /** En period i metarad och nyckeltalsrad: "2025", "mars 2026", "vecka 13 2026". */
@@ -60,9 +76,22 @@ export function omfangText(kap: KapitelModell): string {
   return a ? `${ind} i ${a} avsnitt` : ind;
 }
 
-/** Källan i metaraden: leveranskanalen för SKR-kapitlen, annars kapitlets källa. */
+/** Databaserna bakom kapitlets indikatorer, den med flest först. Högst tre namn, sedan "m.fl.". */
+function databaser(kap: KapitelModell): string | undefined {
+  const antal = new Map<string, number>();
+  for (const matt of kap.kpier) {
+    const namn = matt.id.startsWith("kolada-") ? "Kolada" : matt.kalla?.via ?? matt.kalla?.namn;
+    if (namn) antal.set(namn, (antal.get(namn) ?? 0) + 1);
+  }
+  const namn = [...antal].sort((a, b) => b[1] - a[1]).map(([x]) => x);
+  if (!namn.length) return undefined;
+  return namn.length > 3 ? `${namn.slice(0, 3).join(", ")} m.fl.` : namn.join(", ");
+}
+
+/** Källan i metaraden: databaserna för kapitlen på öppna data, annars kapitlets källa. */
 export function kallaKort(kap: KapitelModell): string | undefined {
   if (kap.kpier.length && kap.kpier.every((k) => k.id.startsWith("kolada-"))) return "SKR via Kolada";
+  if (kapitelInfo(kap.id)?.datatyp === "oppen") return databaser(kap);
   return kapitelInfo(kap.id)?.kalla ?? kap.kpier.find((k) => k.kalla)?.kalla?.namn;
 }
 
@@ -71,9 +100,8 @@ export const publiceradText = (iso: string): string => `Publicerad ${datum(iso, 
 
 /** Metaradens delar för ett kapitel (utan tidsupplösningsväljaren). */
 export function kapitelMetarad(kap: KapitelModell, vy: VyId, publicerad?: string): string[] {
-  const p = kapitletsPeriod(kap);
   const kalla = kallaKort(kap);
-  const delar = [p ? `${ANALYSNAMN[vy]} ${periodText(p, vy)}` : ANALYSNAMN[vy], omfangText(kap)];
+  const delar = [analysrubrik(kap, vy), omfangText(kap)];
   if (kalla) delar.push(`Källa: ${kalla}`);
   if (publicerad) delar.push(publiceradText(publicerad));
   return delar;
@@ -110,7 +138,7 @@ export function nyckeltalDelar(kpi: KpiModell, vy: VyId): NyckeltalDelar {
   const delar: string[] = [];
   if (arBeskrivande(kpi)) delar.push("beskrivande mått");
   else if (f?.rank !== undefined && f.rank_av !== undefined) delar.push(plats(f.rank, f.rank_av));
-  if (p) delar.push(periodText(p, vy));
+  if (p) delar.push(periodText(p, vyFor(kpi, vy)));
   return { varde: varde(v, kpi.format), delar };
 }
 
@@ -135,8 +163,8 @@ const regexText = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 export function utanUpprepning(text: string, kpi: KpiModell): string {
   const t = text.trim();
   const namn = regexText(kpi.namn);
-  const rankad = new RegExp(`^Region${blank}Halland redovisar ett utfall på [^.]*?\\(\\d{4}\\) och placerar sig på plats${blank}\\d+ av${blank}\\d+ bland regionerna\\.\\s*`);
-  const lage = new RegExp(`^${namn} ligger på [^.()]*?\\(\\d{4}\\)\\.\\s*`);
+  const rankad = new RegExp(`^Region${blank}Halland redovisar ett utfall på [^.]*?\\([^().]*\\d{4}\\) och placerar sig på plats${blank}\\d+ av${blank}\\d+ bland regionerna\\.\\s*`);
+  const lage = new RegExp(`^${namn} ligger på [^.()]*?\\([^().]*\\d{4}\\)\\.\\s*`);
   const forandring = new RegExp(`^(${namn}) ligger på .+?, en (ökning|minskning) med ([^.]+? jämfört med [^.]+)\\.`);
   if (rankad.test(t)) return t.replace(rankad, "");
   if (lage.test(t)) return t.replace(lage, "");

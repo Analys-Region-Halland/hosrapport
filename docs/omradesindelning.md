@@ -1,5 +1,28 @@
 # Områdesindelning för HoS-rapporten — researchunderlag och motivering
 
+## Indelningen nu (2026-12-22)
+
+Tio kapitel i fem teman. Kapitlen och temana står i `app/src/data/kapitelinfo.ts`, avsnitten i `R/teman/kolada/config.R` och `R/teman/oppen/indelning.R`.
+
+| Tema | Kapitel | Mått | Avsnitt |
+|---|---|---|---|
+| Patienten och tillgängligheten | 1 Patienters och befolkningens syn på vården | 40 | 8 |
+| | 2 Tillgänglighet och väntetider | 60 | 8 |
+| Vårdens kvalitet och säkerhet | 3 Säker vård | 32 | 7 |
+| | 4 Kunskapsbaserad vård och måluppfyllelse | 70 | 10 |
+| Hälsa och resultat | 5 Sjukdomsförekomst och resultat | 39 | 6 |
+| | 6 Befolkningens hälsa och levnadsvanor | 20 | 5 |
+| Resurser och ekonomi | 7 Kostnader och produktivitet | 33 | 5 |
+| | 8 Personal, vårdplatser och besök | 26 | 5 |
+| Intern uppföljning | 9 Tillgänglighet och vårdgaranti (exempeldata) | 19 | 6 |
+| | 10 Akutflöde (exempeldata) | 4 | – |
+
+- Avsnitten följer patientens väg eller sjukdomen, inte datakällan. Ett mått står där läsaren letar efter det.
+- Kapitel 6 och 8 är nya. Måtten låg tidigare sist i sjukdomsförekomst och kostnader, där de skymde kapitlens egna frågor.
+- SKR-rapportens 76 egna indikatorer ligger kvar i sina sex kapitel, och bara de och de interna räknas i läget.
+
+Resten av dokumentet är underlaget från juli 2026 och beskriver en äldre indelning.
+
 *Uppdaterad 2026-07-02. Underlag för den taxonomi som implementeras i
 `app/src/taxonomy.ts` och visas som kategoriboxar på rapportens startsida.*
 

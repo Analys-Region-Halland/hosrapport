@@ -11,7 +11,7 @@
 // återställer. På mobil döljs Plats. Sorteringslogiken finns i oversikt.ts.
 
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
-import type { KapitelModell, KpiModell, VyId } from "../data/modell";
+import { vyFor, type KapitelModell, type KpiModell, type VyId } from "../data/modell";
 import { period, SAKNAS, varde } from "../design/format";
 import { tema } from "../design/tema";
 import Lank from "../nav/Lank";
@@ -111,7 +111,7 @@ export default function LagetIKorthet({ kapitel, vy, redigera = false }: LagetIK
                 rad={r}
                 kpi={kpier.get(r.kpiId) as KpiModell}
                 utv={utveckling.get(r.kpiId) as RadUtveckling}
-                vy={vy}
+                vy={vyFor(kpier.get(r.kpiId) as KpiModell, vy)}
                 till={till(r.kpiId)}
                 harPlats={harPlats}
                 pekad={pekad?.kpiId === r.kpiId}
@@ -130,7 +130,7 @@ export default function LagetIKorthet({ kapitel, vy, redigera = false }: LagetIK
           avsnitt={pekadRad.grupp?.namn}
           status={pekadRad.status}
           utv={pekadUtv}
-          vy={vy}
+          vy={vyFor(pekadKpi, vy)}
           ankare={pekad.ankare}
           uppmaning="Klicka på raden för att läsa mer"
           onStang={stang}
@@ -187,8 +187,8 @@ function Rad({ rad: r, kpi, utv, vy, till, harPlats, pekad, onVisa, onStang }: R
           )}
         </span>
         {utv.senaste && (
-          <span className={`${s.period} ${r.avvikandePeriod ? s.aldre : ""}`}
-            title={r.avvikandePeriod ? `Senaste värdet gäller ${per(utv.senaste.period)}, äldre än kapitlets period` : undefined}>
+          <span className={`${s.period} ${r.aldre ? s.aldre : ""}`}
+            title={r.aldre ? `Senaste värdet gäller ${per(utv.senaste.period)}, en tidigare period än för de flesta i kapitlet` : undefined}>
             {per(utv.senaste.period)}{utv.foreg ? ` jmf. ${per(utv.foreg.period)}` : ""}
           </span>
         )}

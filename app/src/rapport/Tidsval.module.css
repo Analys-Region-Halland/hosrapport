@@ -1,0 +1,35 @@
+/* Tidsval: året eller senaste månaden, för hela rapporten. Samma form som raden
+   Period i figuren (figur/Figurval.module.css), i gränssnittets textstorlek. */
+@layer komponent {
+  .rad {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--rum-3);
+    row-gap: var(--rum-2);
+    inline-size: 100%;
+  }
+
+  .etikett {
+    font-family: var(--typ-granssnitt-familj);
+    font-size: var(--typ-granssnitt-storlek);
+    line-height: var(--typ-granssnitt-radhojd);
+    font-weight: var(--typ-granssnitt-viktStark);
+    color: var(--farg-black);
+  }
+
+  .hint {
+    flex: 1 1 16rem;
+    font-family: var(--typ-granssnitt-familj);
+    font-size: var(--typ-granssnitt-storlek);
+    line-height: var(--typ-granssnitt-radhojd);
+    color: var(--farg-black);
+    text-wrap: pretty;
+  }
+
+  @media print {
+    .rad {
+      display: none;
+    }
+  }
+}

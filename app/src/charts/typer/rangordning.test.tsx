@@ -26,9 +26,9 @@ const enheter = allaSpecar("enheterRang", "rangordning");
 const telefon = provSpec("ar", "skr-tillganglighet", "kolada-n79179", "rang", ["0012", "0024"], utanPlatshistorik);
 
 describe("fixturerna", () => {
-  it("täcker rangordningen för alla SKR-indikatorer med regioner och enheterna i akutflödet", () => {
+  it("täcker rangordningen för alla öppna mått med regioner och enheterna i akutflödet", () => {
     expect(prov.length).toBeGreaterThan(60);
-    expect(prov.every((p) => p.fil.includes("-skr-"))).toBe(true);
+    expect(prov.every((p) => /-skr-|befolkningens-halsa|personal-och-vardplatser/.test(p.fil))).toBe(true);
     expect(enheter.length).toBeGreaterThan(3);
   });
   it("med plats för flera perioder blir visningen rang ett bumpdiagram", () => {

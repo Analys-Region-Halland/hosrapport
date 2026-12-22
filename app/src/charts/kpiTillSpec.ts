@@ -11,7 +11,7 @@
 //   enheterRang   de underliggande enheterna rangordnade
 // Inga legender och inga zoner: varje serie som ska ha namn står i `etiketter`.
 
-import type { Enhet, KapitelModell, KpiModell, Niva, Not, Punkt, TalFormat } from "../data/modell";
+import type { Enhet, KapitelModell, KpiModell, Niva, Not, Punkt, TalFormat, VyId } from "../data/modell";
 import { forstaLiten, platser, sistaMedVarde } from "../data/normalisera";
 import { DASH, UNDERTRYCKT, antalILoptext, tal } from "../design/format";
 import type { ChartSpec, SpecKontext, SpecSerie, VisningId } from "./spec";
@@ -53,7 +53,8 @@ export function visningar(kpi: KpiModell, kap: KapitelModell, ctx: SpecKontext):
 
 function kallaFor(kpi: KpiModell): ChartSpec["kalla"] {
   if (!kpi.kalla) return undefined;
-  const via = kpi.id.startsWith("kolada-") ? ", via Kolada" : "";
+  const databas = kpi.kalla.via ?? (kpi.id.startsWith("kolada-") ? "Kolada" : undefined);
+  const via = databas && databas !== kpi.kalla.namn ? `, via ${databas}` : "";
   const huvudman = kpi.kalla.huvudman && kpi.kalla.huvudman !== kpi.kalla.namn ? `, ${kpi.kalla.huvudman}` : "";
   const k: NonNullable<ChartSpec["kalla"]> = { namn: `${kpi.kalla.namn}${huvudman}${via}` };
   if (kpi.kalla.url) k.url = kpi.kalla.url;
@@ -195,12 +196,38 @@ function linjeRegioner(u: Underlag): ChartSpec {
 // ── Placering över tid (bumpdiagram) ──
 
 /**
- * Regionernas plats år för år (charts/typer/bump.tsx). Byggs på linjens spec,
- * som redan har plats per period för varje region; riket har ingen plats och
- * utgår. null när fokus har plats för färre än två perioder.
+ * Så många perioder bakåt visar regionernas bumpdiagram: ett år och samma
+ * period året före, så att kurvorna går att följa. Årsvyn visar alla år.
+ */
+const BUMP_PERIODER: Partial<Record<VyId, number>> = { manad: 13, kvartal: 9 };
+
+/** De sista perioderna i underlaget och i linjens spec, så många som bumpdiagrammet visar. */
+function sistaPerioderna(und: Underlag, linje: ChartSpec): { perioder: string[]; linje: ChartSpec } {
+  const antal = BUMP_PERIODER[und.vy];
+  const fran = antal ? Math.max(0, und.perioder.length - antal) : 0;
+  if (!fran) return { perioder: und.perioder, linje };
+  return {
+    perioder: und.perioder.slice(fran),
+    linje: {
+      ...linje,
+      platsAv: linje.platsAv?.slice(fran),
+      serier: linje.serier.map((serie) => ({
+        ...serie,
+        ...(serie.punkter ? { punkter: serie.punkter.slice(fran) } : {}),
+        ...(serie.platser ? { platser: serie.platser.slice(fran) } : {}),
+      })),
+    },
+  };
+}
+
+/**
+ * Regionernas plats period för period (charts/typer/bump.tsx). Byggs på linjens
+ * spec, som redan har plats per period för varje region; riket har ingen plats
+ * och utgår. null när fokus har plats för färre än två perioder.
  */
 function bumpSpec(u: Underlag): ChartSpec | null {
-  const linje = linjeRegioner(u);
+  const { perioder, linje } = sistaPerioderna(u, linjeRegioner(u));
+  const steg = `${PERIODORD[u.vy]} för ${PERIODORD[u.vy]}`;
   if (!linje.platsAv) return null;
   const fokus = linje.serier.find((s) => s.roll === "fokus");
   if ((fokus?.platser?.filter((p) => p !== null).length ?? 0) < 2) return null;
@@ -210,13 +237,13 @@ function bumpSpec(u: Underlag): ChartSpec | null {
     { id: "topp3", namn: "Topp 3", roll: "grans", varde: 3 },
   ];
   const regioner = serier.filter((s) => s.roll !== "grans");
-  const medPlats = u.perioder.map((_, i) => regioner.some((s) => s.platser?.[i] != null));
+  const medPlats = perioder.map((_, i) => regioner.some((s) => s.platser?.[i] != null));
   const forsta = medPlats.indexOf(true), sista = medPlats.lastIndexOf(true);
   const intervall = forsta === sista
-    ? periodKort(u.perioder[forsta], u.vy)
-    : `${periodKort(u.perioder[forsta], u.vy)}${DASH}${periodKort(u.perioder[sista], u.vy)}`;
+    ? periodKort(perioder[forsta], u.vy)
+    : `${periodKort(perioder[forsta], u.vy)}${DASH}${periodKort(perioder[sista], u.vy)}`;
   const flest = Math.max(...linje.platsAv);
-  const undertitel = `${mattOchEnhet(u.kpi, u.vy)}. Placering bland ${antalILoptext(flest)} regioner år för år, plats 1 är bäst, ${intervall}.`;
+  const undertitel = `${mattOchEnhet(u.kpi, u.vy)}. Placering bland ${antalILoptext(flest)} regioner ${steg}, plats 1 är bäst, ${intervall}.`;
 
   // Tabell: en rad per region, ordnade efter sista platsen; cellerna är platser
   const sistaPlats = (s: SpecSerie) => [...(s.platser ?? [])].reverse().find((p) => p !== null) ?? Infinity;
@@ -224,8 +251,8 @@ function bumpSpec(u: Underlag): ChartSpec | null {
   // Textsammanfattningen (aria-label, 100–200 tecken) beskriver placeringen över tid
   const fp = (fokus?.platser ?? []).map((p, i) => ({ p, i })).filter((x): x is { p: number; i: number } => x.p !== null);
   const fa = fp[0], fb = fp[fp.length - 1];
-  let sammanfattning = `Bumpdiagram över ${u.fokusNamn}s plats bland ${flest} regioner år för år, ${intervall}. `
-    + `Plats ${fa.p} ${periodKort(u.perioder[fa.i], u.vy)} och plats ${fb.p} ${periodKort(u.perioder[fb.i], u.vy)}.`;
+  let sammanfattning = `Bumpdiagram över ${u.fokusNamn}s plats bland ${flest} regioner ${steg}, ${intervall}. `
+    + `Plats ${fa.p} ${periodKort(perioder[fa.i], u.vy)} och plats ${fb.p} ${periodKort(perioder[fb.i], u.vy)}.`;
   if (sammanfattning.length < 170) sammanfattning += " Alla platser finns i tabellvyn.";
   return {
     ...linje,
@@ -235,8 +262,8 @@ function bumpSpec(u: Underlag): ChartSpec | null {
     serier,
     etiketter: regioner.map((s) => ({ serieId: s.id, text: s.namn })),
     tabell: {
-      caption: `${linje.titel}: plats bland regionerna per år`,
-      kolumner: ["Region", ...periodKolumner(u)],
+      caption: `${linje.titel}: plats bland regionerna per ${PERIODORD[u.vy]}`,
+      kolumner: ["Region", ...perioder.map((p) => periodKort(p, u.vy))],
       rader: ordnade.map((s) => [s.namn, ...(s.platser ?? []).map((p) => (p === null ? null : String(p)))]),
       fokusRad: ordnade.findIndex((s) => s.roll === "fokus"),
     },

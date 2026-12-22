@@ -7,10 +7,12 @@
 // och hooks för React.
 
 import { useEffect, useState } from "react";
+import { kapitelInfo } from "../data/kapitelinfo";
 import type { RaManifest } from "../data/kontrakt";
 import { laddaKapitel as wp1Kapitel, laddaManifest } from "../data/laddning";
 import type { KapitelModell, VyId } from "../data/modell";
-import { STANDARDVY, VYER } from "../nav/route";
+import { KAPITELVY, STANDARDVY, VYER, type Tidslage } from "../nav/route";
+import { senasteKapitel, senasteVyer } from "./tidslage";
 
 export { laddaManifest };
 
@@ -75,10 +77,45 @@ export function vyForKapitel(index: KapitelIndex, id: string, onskad: VyId): VyI
   return k.vyer.includes(STANDARDVY) ? STANDARDVY : k.vyer[0];
 }
 
-/** Alla kapitel som finns i en vy, laddade. */
-export async function laddaAllaKapitel(vy: VyId): Promise<KapitelModell[]> {
+/**
+ * Vyn ett kapitel öppnas i när adressen inte säger något: årsvyn för kapitlen
+ * på öppna data, där alla indikatorer finns, annars månadsvyn.
+ */
+export function oppningsvy(index: KapitelIndex, id: string): VyId | undefined {
+  return vyForKapitel(index, id, kapitelInfo(id)?.datatyp === "oppen" ? STANDARDVY : KAPITELVY);
+}
+
+/** Sant för kapitlen som har ett läge Senaste månad: de öppna, i årsvyn. De interna har egna vyer. */
+export const harSenaste = (id: string, vy: VyId): boolean =>
+  vy === STANDARDVY && kapitelInfo(id)?.datatyp === "oppen";
+
+// Kapitlen i läget Senaste månad, byggda en gång ur samma laddade kapitel
+const senasteKlara = new WeakMap<KapitelModell, KapitelModell>();
+
+/** Kapitlet i rapportens tidsläge (rapport/tidslage.ts). Månaderna hämtas bara när de behövs. */
+export async function laddaITidslage(vy: VyId, id: string, tid: Tidslage): Promise<KapitelModell> {
+  const kap = await laddaKapitel(vy, id);
+  if (tid !== "senaste" || !harSenaste(id, vy)) return kap;
+  const klar = senasteKlara.get(kap);
+  if (klar) return klar;
+  const filer = await Promise.all(senasteVyer(kap, vy).map(async (annan) => [annan, await laddaKapitel(annan, id)] as const));
+  const senaste = senasteKapitel(kap, vy, new Map(filer));
+  senasteKlara.set(kap, senaste);
+  return senaste;
+}
+
+/**
+ * Alla kapitel som finns i en vy, laddade. I läget Senaste månad visar de
+ * interna kapitlen sin egen öppningsvy (månaden), som på startsidan; vyn står
+ * då i kapitlets `vy`.
+ */
+export async function laddaAllaKapitel(vy: VyId, tid: Tidslage = "ar"): Promise<KapitelModell[]> {
   const index = kapitelIndex(await laddaManifest());
-  return Promise.all(index.kapitel.filter((k) => k.vyer.includes(vy)).map((k) => laddaKapitel(vy, k.id)));
+  return Promise.all(index.kapitel.filter((k) => k.vyer.includes(vy)).map(async (k) => {
+    const egen = tid === "senaste" && !harSenaste(k.id, vy) ? oppningsvy(index, k.id) ?? vy : vy;
+    const kap = await laddaITidslage(egen, k.id, tid);
+    return egen === vy ? kap : { ...kap, vy: egen };
+  }));
 }
 
 // ── Gamla ankare: vilket kapitel ett block hör till ──
@@ -136,20 +173,20 @@ export interface KapitelLaddning {
   vy: VyId | null;
 }
 
-/** Laddar ett kapitel. Vid vybyte visas förra vyns kapitel tills nästa är laddat. */
-export function useKapitel(vy: VyId | null, id: string | null): KapitelLaddning {
-  const nyckel = vy && id ? `${vy}:${id}` : null;
+/** Laddar ett kapitel. Vid byte av vy eller tidsläge visas det förra tills nästa är laddat. */
+export function useKapitel(vy: VyId | null, id: string | null, tid: Tidslage = "ar"): KapitelLaddning {
+  const nyckel = vy && id ? `${vy}:${tid}:${id}` : null;
   const [res, setRes] = useState<{ nyckel: string; id: string; vy: VyId; kapitel: KapitelModell | null; fel: string | null } | null>(null);
   useEffect(() => {
     if (!vy || !id) return;
     let avbruten = false;
-    const n = `${vy}:${id}`;
-    laddaKapitel(vy, id).then(
+    const n = `${vy}:${tid}:${id}`;
+    laddaITidslage(vy, id, tid).then(
       (k) => { if (!avbruten) setRes({ nyckel: n, id, vy, kapitel: k, fel: null }); },
       (e) => { if (!avbruten) setRes({ nyckel: n, id, vy, kapitel: null, fel: meddelande(e) }); },
     );
     return () => { avbruten = true; };
-  }, [vy, id]);
+  }, [vy, id, tid]);
   if (!nyckel || !res) return { kapitel: null, klar: false, fel: null, vy: null };
   const klar = res.nyckel === nyckel;
   const kapitel = klar || res.id === id ? res.kapitel : null;
@@ -161,17 +198,24 @@ export function useKapitel(vy: VyId | null, id: string | null): KapitelLaddning 
   };
 }
 
-/** Alla kapitel i en vy (sammanfattningen). null medan de laddas. */
-export function useAllaKapitel(vy: VyId | null): { kapitel: KapitelModell[] | null; fel: string | null } {
-  const [res, setRes] = useState<{ vy: VyId; kapitel: KapitelModell[] | null; fel: string | null } | null>(null);
+/**
+ * Alla kapitel i en vy (sammanfattningen). null medan de laddas första gången;
+ * vid byte av tidsläge står det förra kvar (hamtar) tills nästa är laddat.
+ */
+export function useAllaKapitel(
+  vy: VyId | null, tid: Tidslage = "ar",
+): { kapitel: KapitelModell[] | null; fel: string | null; hamtar: boolean } {
+  const [res, setRes] = useState<{ vy: VyId; tid: Tidslage; kapitel: KapitelModell[] | null; fel: string | null } | null>(null);
   useEffect(() => {
     if (!vy) return;
     let avbruten = false;
-    laddaAllaKapitel(vy).then(
-      (k) => { if (!avbruten) setRes({ vy, kapitel: k, fel: null }); },
-      (e) => { if (!avbruten) setRes({ vy, kapitel: null, fel: meddelande(e) }); },
+    laddaAllaKapitel(vy, tid).then(
+      (k) => { if (!avbruten) setRes({ vy, tid, kapitel: k, fel: null }); },
+      (e) => { if (!avbruten) setRes({ vy, tid, kapitel: null, fel: meddelande(e) }); },
     );
     return () => { avbruten = true; };
-  }, [vy]);
-  return res && res.vy === vy ? { kapitel: res.kapitel, fel: res.fel } : { kapitel: null, fel: null };
+  }, [vy, tid]);
+  return res && res.vy === vy
+    ? { kapitel: res.kapitel, fel: res.fel, hamtar: res.tid !== tid }
+    : { kapitel: null, fel: null, hamtar: false };
 }

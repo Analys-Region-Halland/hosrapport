@@ -20,7 +20,7 @@
 // fält har ordet och talet i text.
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Status } from "../data/modell";
+import { vyFor, type Status } from "../data/modell";
 import Lank from "../nav/Lank";
 import RadKort from "../rapport/RadKort";
 import { radUtveckling } from "../rapport/radUtveckling";
@@ -35,6 +35,8 @@ export interface StatusrutaProps {
   storlek?: "kapitel" | "lage";
   /** Vad siffrorna gäller, utan antalet: "i 7 kapitel". Antalet räknas här. */
   omfang?: string;
+  /** Kapitlets alla indikatorer, när fler finns än de som räknas: "Status för 10 av 60 indikatorer". */
+  av?: number;
 }
 
 const ORD: Record<Status, string> = { gron: "I fas", gul: "Bevaka", rod: "Avvikelse" };
@@ -44,8 +46,9 @@ interface Pekad { ind: StatusIndikator; ankare: { vanster: number; hoger: number
 /** Listor smalare än så har kortet bredvid hela listan; bredare bredvid raden. */
 const SMAL_LISTA = 520;
 
-export default function Statusruta({ status, indikatorer, storlek = "kapitel", omfang }: StatusrutaProps): ReactNode {
+export default function Statusruta({ status, indikatorer, storlek = "kapitel", omfang, av }: StatusrutaProps): ReactNode {
   const total = antalMedStatus(status);
+  const antal = av ? `${total} av ${av}` : String(total);
   const [oppen, setOppen] = useState<Status | null>(null);
   const timer = useRef(0);
   const id = useId();
@@ -82,6 +85,15 @@ export default function Statusruta({ status, indikatorer, storlek = "kapitel", o
   const pekadInd = pekad?.ind;
   const utv = useMemo(() => (pekadInd?.kpi ? radUtveckling(pekadInd.kpi, pekadInd.kap) : null), [pekadInd]);
 
+  // Kapitel med bara tillagda öppna mått: ett kort som säger vad som finns, i samma form som statusrutan
+  if (total === 0 && av) {
+    return (
+      <div className={`${s.ruta} ${s[storlek]}`} data-statusruta="" data-utan-rakning="">
+        <p className={s.rubrik}><span>{av} öppna mått</span></p>
+        <p className={s.utanRakning}>Måtten har sin status i kapitlet men räknas inte i Läget just nu.</p>
+      </div>
+    );
+  }
   if (total === 0) return null;
   const oppna = (st: Status) => {
     clearTimeout(timer.current);
@@ -93,7 +105,7 @@ export default function Statusruta({ status, indikatorer, storlek = "kapitel", o
   return (
     <div className={`${s.ruta} ${s[storlek]}`} data-statusruta="" data-oppen={oppen ?? undefined}>
       <p className={s.rubrik}>
-        <span>Status för {total} {total === 1 ? "indikator" : "indikatorer"}{omfang ? ` ${omfang}` : ""}</span>
+        <span>Status för {antal} {total === 1 && !av ? "indikator" : "indikatorer"}{omfang ? ` ${omfang}` : ""}</span>
         {storlek === "lage" && <span className={s.tips} aria-hidden="true">Peka på en kategori för att se vilka</span>}
       </p>
       {STATUSORDNING.map((st) => {
@@ -159,7 +171,7 @@ export default function Statusruta({ status, indikatorer, storlek = "kapitel", o
           avsnitt={pekad.ind.avsnitt ?? pekad.ind.kapitelNamn}
           status={pekad.ind.status}
           utv={utv}
-          vy={pekad.ind.vy}
+          vy={vyFor(pekad.ind.kpi, pekad.ind.vy)}
           ankare={pekad.ankare}
           sida
           uppmaning="Klicka för att läsa mer i rapporten"

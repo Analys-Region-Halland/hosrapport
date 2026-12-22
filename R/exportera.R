@@ -36,10 +36,13 @@ skriv_json <- function(obj, fil) {
 # Håll den liten: bara det startsidans områdeskort faktiskt visar.
 sammanfatta_sektion <- function(s) {
   # Beskrivande mått (utan_mal) har ingen målriktning och ska inte räknas i
-  # statusfördelningen, även om R ger dem status "gron".
-  rankade <- Filter(function(k) !isTRUE(k$utan_mal), s$kpier)
+  # statusfördelningen, även om R ger dem status "gron". Öppna mått som har lagts
+  # till (tillagg, R/teman/oppen/bygg.R) räknas inte heller: läget ska betyda
+  # samma sak oavsett hur många mått kapitlet byggs ut med.
+  tillagda <- vapply(s$kpier, function(k) isTRUE(k$tillagg), logical(1))
+  rankade <- Filter(function(k) !isTRUE(k$utan_mal), s$kpier[!tillagda])
   status <- vapply(rankade, function(k) k$status, character(1))
-  list(
+  ut <- list(
     id       = s$id,
     namn     = s$namn,
     n_kpier  = length(s$kpier),
@@ -50,6 +53,8 @@ sammanfatta_sektion <- function(s) {
       rod  = sum(status == "rod")
     )
   )
+  if (any(tillagda)) ut$n_tillagg <- sum(tillagda)
+  ut
 }
 
 vyer <- c("dag", "vecka", "manad", "kvartal", "ar")
@@ -58,13 +63,16 @@ n_filer <- 0L
 
 for (vyn in vyer) {
   v <- resultat[[vyn]]
-  # Vy-metadata = allt utom sektioner; sektionslista (id+namn+summering)
+  # Vy-metadata = allt utom sektioner; sektionslista (id+namn+summering).
+  # Filer som hör till ett kapitel i en annan vy (hor_till: de öppna måtten per
+  # kvartal och månad) är inga egna kapitel och listas inte.
   meta <- v[setdiff(names(v), "sektioner")]
-  meta$sektioner <- lapply(v$sektioner, sammanfatta_sektion)
+  meta$sektioner <- lapply(Filter(function(s) is.null(s$hor_till), v$sektioner), sammanfatta_sektion)
   manifest[[vyn]] <- meta
 
-  # En fil per sektion
+  # En fil per sektion. Den beräknade texten som textbanken sparar skrivs inte ut.
   for (s in v$sektioner) {
+    s$kpier <- lapply(s$kpier, function(k) { k$analys_beraknad <- NULL; k })
     skriv_json(s, paste0(vyn, "-", s$id, ".json"))
     n_filer <- n_filer + 1L
   }

@@ -11,7 +11,7 @@ import { kapitelInfo } from "./kapitelinfo";
 import { kontraktVersion, valideraKontrakt } from "./kontrakt";
 import { normaliseraV2 } from "./normaliseraV2";
 import type { RaKpi, RaPunkt, RaSektion } from "./kontrakt";
-import { HALLAND_ID, RIKET_ID } from "./modell";
+import { HALLAND_ID, RIKET_ID, vyFor } from "./modell";
 import type {
   AvsnittModell, Enhet, EnhetSerie, Huvudpunkt, Kalla, KapitelModell, KpiModell, Not, Punkt,
   Status, TalFormat, VyId,
@@ -77,6 +77,7 @@ function tillPunkt(r: RaPunkt, vy: VyId): Punkt {
   if (lo95 !== null) ut.lo95 = lo95;
   if (hi95 !== null) ut.hi95 = hi95;
   if (r.signal) ut.signal = r.signal;
+  if (tal_(r.n) !== null) ut.n = r.n;
   return ut;
 }
 
@@ -135,9 +136,10 @@ function talFormat(raw: RaKpi, varden: number[]): TalFormat {
   return { enhet: "antal", decimaler: brak && max < 1000 ? 1 : 0, etikett: "" };
 }
 
-function aggregering(raw: RaKpi, format: TalFormat): KpiModell["aggregering"] {
+/** Antal utan regioner är volymer som går att summera; med regioner är det kvoter. */
+function aggregering(format: TalFormat, medRegioner: boolean): KpiModell["aggregering"] {
   if (format.enhet === "procent") return "andel";
-  if (format.enhet === "antal" && !raw.kontext_serier?.length) return "summa";
+  if (format.enhet === "antal" && !medRegioner) return "summa";
   return "medel";
 }
 
@@ -160,17 +162,30 @@ export function platser(varden: Map<string, number | null>, rikt: "hog" | "lag")
 
 // ── En indikator ──
 
-function normaliseraKpi(raw: RaKpi, vy: VyId, enheter: Map<string, Enhet>): KpiModell {
+/** En serie i tätt format (värden i periodernas ordning) som punkter. */
+const tataPunkter = (perioder: string[], varden: (number | null)[], vy: VyId): Punkt[] =>
+  perioder.map((p, i) => ({ period: isoDag(p), etikett: periodText(isoDag(p), vy, "axel"), varde: tal_(varden[i]) }));
+
+type Namnlista = Record<string, string>;
+
+function normaliseraKpi(raw: RaKpi, vy: VyId, enheter: Map<string, Enhet>, regionnamn: Namnlista = {}): KpiModell {
   const fokus = HALLAND_ID;
   const fokusPunkter = raw.tidsserie.map((p) => tillPunkt(p, vy));
-  const kontext = raw.kontext_serier ?? [];
+  const tata = raw.regioner;
+  // Regionerna, i Koladas form (kontext_serier) eller i tätt format (öppna data)
+  const kontext: { id: string; namn: string; punkter: Punkt[] }[] = [
+    ...(raw.kontext_serier ?? []).map((s) => ({ id: s.id, namn: s.namn, punkter: s.tidsserie.map((p) => tillPunkt(p, vy)) })),
+    ...(tata ? Object.entries(tata.serier).map(([id, v]) => ({ id, namn: regionnamn[id] ?? id, punkter: tataPunkter(tata.perioder, v, vy) })) : []),
+  ];
+  const riket: Punkt[] = raw.riket_serie?.length ? raw.riket_serie.map((p) => tillPunkt(p, vy))
+    : tata?.riket ? tataPunkter(tata.perioder, tata.riket, vy) : [];
   const under = raw.undernivaer ?? [];
 
   // Ett gemensamt rutnät för alla serier i indikatorn, ett för dagarna.
   const rutnat = periodRutnat([
     ...raw.tidsserie.map((p) => p.period),
-    ...kontext.flatMap((s) => s.tidsserie.map((p) => p.period)),
-    ...(raw.riket_serie ?? []).map((p) => p.period),
+    ...kontext.flatMap((s) => s.punkter.map((p) => p.period)),
+    ...riket.map((p) => p.period),
     ...under.flatMap((u) => u.tidsserie.map((p) => p.period)),
   ], vy);
   const dagRutnat = periodRutnat([
@@ -200,12 +215,12 @@ function normaliseraKpi(raw: RaKpi, vy: VyId, enheter: Map<string, Enhet>): KpiM
   for (const s of kontext) {
     if (s.id === fokus) continue;
     if (!enheter.has(s.id)) enheter.set(s.id, { id: s.id, namn: s.namn, niva: "region", parent_id: null });
-    const ts = fyllLuckor(s.tidsserie.map((p) => tillPunkt(p, vy)), rutnat, vy);
+    const ts = fyllLuckor(s.punkter, rutnat, vy);
     serier[s.id] = { enhet_id: s.id, senaste: vardeVid(ts, rankPeriod), tidsserie: ts };
   }
-  if (raw.riket_serie?.length) {
+  if (riket.length) {
     if (!enheter.has(RIKET_ID)) enheter.set(RIKET_ID, { id: RIKET_ID, namn: "Riket", niva: "riket", parent_id: null });
-    const ts = fyllLuckor(raw.riket_serie.map((p) => tillPunkt(p, vy)), rutnat, vy);
+    const ts = fyllLuckor(riket, rutnat, vy);
     serier[RIKET_ID] = { enhet_id: RIKET_ID, senaste: vardeVid(ts, rankPeriod), tidsserie: ts };
   }
 
@@ -237,22 +252,45 @@ function normaliseraKpi(raw: RaKpi, vy: VyId, enheter: Map<string, Enhet>): KpiM
     if (d) s.dagar = d;
     serier[id] = s;
   }
+  // Sjukhus eller kommuner i tätt format. Nivån ingår i id:t, eftersom både
+  // sjukhusen och kommunerna heter Halmstad, Varberg och Kungsbacka.
+  if (tata && raw.under) {
+    const { niva } = raw.under;
+    for (const [namn, v] of Object.entries(raw.under.serier)) {
+      const id = `${niva}-${slug(namn)}`;
+      if (!enheter.has(id)) enheter.set(id, { id, namn, niva, parent_id: fokus });
+      const ts = fyllLuckor(tataPunkter(tata.perioder, v, vy), rutnat, vy);
+      const i = sistaMedVarde(ts);
+      serier[id] = { enhet_id: id, senaste: i < 0 ? null : ts[i].varde, tidsserie: ts };
+    }
+  }
 
   const varden = Object.values(serier).flatMap((s) => s.tidsserie.map((p) => p.varde)).filter((v): v is number => v !== null);
-  const format = talFormat(raw, varden);
+  const format = raw.format ?? talFormat(raw, varden);
 
   const kpi: KpiModell = {
     id: raw.id,
     namn: raw.namn,
     format,
-    aggregering: aggregering(raw, format),
+    aggregering: aggregering(format, kontext.length > 0),
     riktning: rikt,
     status: raw.utan_mal ? null : raw.status ?? null,
     fokus,
     serier,
     analystext: raw.analystext ?? "",
-    noter: (SERIEBROTT[raw.id] ?? []).map((b): Not => ({ typ: "seriebrott", period: b.period, text: b.text, begrepp_id: "seriebrott" })),
+    noter: [
+      ...(SERIEBROTT[raw.id] ?? []).map((b): Not => ({ typ: "seriebrott", period: b.period, text: b.text, begrepp_id: "seriebrott" })),
+      ...(raw.noter ?? []).map((n): Not => (n.typ === "seriebrott" ? { ...n, begrepp_id: "seriebrott" } : n)),
+    ],
   };
+  if (raw.enhetstext) kpi.enhetText = raw.enhetstext;
+  if (raw.varianter && raw.varianter.val.length > 1) {
+    const { etikett, standard, typ, om } = raw.varianter;
+    kpi.varianter = {
+      etikett, standard, ...(typ ? { typ } : {}), ...(om ? { om } : {}),
+      val: raw.varianter.val.map(({ kpi: annan, ...val }) => (annan ? { ...val, kpi: normaliseraKpi(annan, vy, enheter, regionnamn) } : val)),
+    };
+  }
   if (raw.status_fg && !raw.utan_mal) kpi.status_fg = raw.status_fg;
   if (raw.referens && tal_(raw.referens.varde) !== null) {
     const iso = isoDag(raw.referens.period);
@@ -265,6 +303,9 @@ function normaliseraKpi(raw: RaKpi, vy: VyId, enheter: Map<string, Enhet>): KpiM
   if (raw.kalla) kpi.kalla = raw.kalla;
   if (raw.beskrivning) kpi.beskrivning = raw.beskrivning;
   if (raw.dagar_sammanfattning) kpi.dagar_sammanfattning = raw.dagar_sammanfattning;
+  if (raw.vy) kpi.vy = raw.vy;
+  if (raw.upplosningar?.length) kpi.upplosningar = raw.upplosningar.map((u) => ({ ...u, till: isoDag(u.till) }));
+  if (raw.tillagg) kpi.tillagg = true;
   return kpi;
 }
 
@@ -302,15 +343,17 @@ export function normalisera(raw: unknown, vy: VyId): KapitelModell {
   const enheter = new Map<string, Enhet>([
     [HALLAND_ID, { id: HALLAND_ID, namn: "Region Halland", kortnamn: "Halland", niva: "region", parent_id: null }],
   ]);
-  const kpier = s.kpier.map((k) => normaliseraKpi(k, vy, enheter));
+  // Ett mått med egen period (månad i ett årskapitel) läggs på sitt eget rutnät
+  const kpier = s.kpier.map((k) => normaliseraKpi(k, k.vy ?? vy, enheter, s.regionnamn));
   const reserv = reservkalla(s.id);
   if (reserv) for (const k of kpier) k.kalla ??= reserv;
-  const avsnitt: AvsnittModell[] = (s.delar ?? []).map((d) => ({ id: d.id, namn: d.namn, kpi_ids: [...d.kpi_ids] }));
+  const avsnitt: AvsnittModell[] = (s.delar ?? []).map((d) => ({ id: d.id, namn: d.namn, ...(d.dek ? { dek: d.dek } : {}), kpi_ids: [...d.kpi_ids] }));
 
   const kap: KapitelModell = {
     id: s.id,
     namn: s.namn,
-    huvudpunkter: huvudpunkter(kpier, vy),
+    // Skrivna punkter ur textbanken när de finns, annars valda med regler
+    huvudpunkter: s.huvudpunkter?.length ? s.huvudpunkter.map((h) => ({ ...h, skriven: true as const })) : huvudpunkter(kpier, vy),
     enheter: [...enheter.values()],
     avsnitt,
     kpier,
@@ -318,6 +361,7 @@ export function normalisera(raw: unknown, vy: VyId): KapitelModell {
     kallor: s.kallor ?? [],
     leverans: s.leverans ?? [],
   };
+  if (s.period) kap.period = { iso: isoDag(s.period.iso), text: s.period.text };
   // Påhittad nivå under sjukhusen tills riktig data per avdelning finns (WP10).
   return s.id === EXEMPELHIERARKI_KAPITEL ? medExempelhierarki(kap, vy) : kap;
 }
@@ -325,7 +369,7 @@ export function normalisera(raw: unknown, vy: VyId): KapitelModell {
 /** Kapitlet som får den påhittade nivån under sjukhusen (data/exempelhierarki.ts). */
 export const EXEMPELHIERARKI_KAPITEL = "akutflode";
 
-// ── Huvudpunkter (Det viktigaste), en enkel regel tills R levererar dem ──
+// ── Huvudpunkter (Det viktigaste) med regler, för kapitel utan skrivna punkter ──
 
 const STATUS_RANG: Record<Status, number> = { rod: 0, gul: 1, gron: 2 };
 const NU: Record<Status, string> = { gron: "ligger nu i fas", gul: "är nu under bevakning", rod: "avviker nu" };
@@ -337,6 +381,9 @@ export function forstaLiten(s: string): string {
   if (s.length > 1 && /[\p{Lu}\p{N}]/u.test(s[1])) return s;
   return s.charAt(0).toLocaleLowerCase("sv") + s.slice(1);
 }
+
+/** Namnet som subjekt: "Väntande på operation, gynekologi, avviker nu". Tillägget efter kommat stängs med ett eget. */
+export const subjekt = (namn: string): string => (namn.includes(", ") ? `${namn},` : namn);
 
 /** Förändring i löptext med enhet: "2,4 procentenheter", "18 minuter", "2 350". */
 function forandringText(v: number, format: TalFormat): string {
@@ -357,7 +404,8 @@ function tidigarePlats(kpi: KpiModell): { fran: number; period: string } | null 
   for (let j = i - 1; j >= 0; j--) {
     const iso = fokus.tidsserie[j].period;
     if (fokus.tidsserie[j].varde === null) continue;
-    const regioner = Object.keys(kpi.serier).filter((id) => id !== RIKET_ID);
+    // Bara regionerna (fyrsiffriga id): sjukhus och kommuner rangordnas inte bland dem
+    const regioner = Object.keys(kpi.serier).filter((id) => id !== RIKET_ID && /^\d{4}$/.test(id));
     const p = platser(new Map(regioner.map((id) => [id, vardeVid(kpi.serier[id].tidsserie, iso)])), kpi.riktning);
     const fran = p.get(kpi.fokus);
     return fran === undefined ? null : { fran, period: iso };
@@ -369,9 +417,13 @@ function tidigarePlats(kpi: KpiModell): { fran: number; period: string } | null 
  * Högst sex huvudpunkter, en mening var: statusbyten, bästa och sämsta
  * placering och största rörelse (stilguiden 3.4). Varje indikator nämns högst
  * en gång; placeringarna väljs först så att "bästa" alltid är kapitlets bästa.
+ * Mått med egen period (månad i ett årskapitel) räknas i placeringarna men inte
+ * i bytena och rörelsen: en skillnad mellan två månader väger inte som ett år.
+ * I läget Senaste månad ger rapport/tidslage.ts egna punkter (`forst`) när de
+ * är för få för att räcka själva. De står då först, och årsmåttens byten sist.
  */
-export function huvudpunkter(kpier: KpiModell[], vy: VyId): Huvudpunkt[] {
-  const fg = PERIODORD[vy];
+export function huvudpunkter(kpier: KpiModell[], vy: VyId, forst: readonly Huvudpunkt[] = []): Huvudpunkt[] {
+  const periodord = (matt: KpiModell) => PERIODORD[vyFor(matt, vy)];
   const nbsp = String.fromCharCode(0x00a0);
   const tonFranStatus = (s: Status | null): Huvudpunkt["ton"] => (s === "gron" ? "positiv" : s === "rod" ? "negativ" : "neutral");
   const placeringar: Huvudpunkt[] = [];
@@ -396,12 +448,12 @@ export function huvudpunkter(kpier: KpiModell[], vy: VyId): Huvudpunkt[] {
     const samsta = [...rankade].filter((k) => r(k) > r(basta[0])).sort((a, b) => r(b) - r(a) || av(b) - av(a));
     if (samsta.length) placering(samsta, "sämsta");
     // Största rörelse i plats sedan förra mätningen.
-    const m = rankade.filter((k) => !reserverade.has(k.id)).map((k) => ({ k, t: tidigarePlats(k) }))
+    const m = rankade.filter((k) => !k.vy && !reserverade.has(k.id)).map((k) => ({ k, t: tidigarePlats(k) }))
       .filter((x): x is { k: KpiModell; t: { fran: number; period: string } } => !!x.t && x.t.fran !== r(x.k))
       .sort((a, b) => Math.abs(b.t.fran - r(b.k)) - Math.abs(a.t.fran - r(a.k)))[0];
     if (m) {
       reservera({
-        text: `${m.k.namn} har gått från plats${nbsp}${m.t.fran} till plats${nbsp}${r(m.k)} sedan ${periodText(m.t.period, vy, "lopande")}.`,
+        text: `${subjekt(m.k.namn)} har gått från plats${nbsp}${m.t.fran} till plats${nbsp}${r(m.k)} sedan ${periodText(m.t.period, vyFor(m.k, vy), "lopande")}.`,
         kpi_id: m.k.id,
         ton: r(m.k) < m.t.fran ? "positiv" : "negativ",
       });
@@ -418,24 +470,26 @@ export function huvudpunkter(kpier: KpiModell[], vy: VyId): Huvudpunkt[] {
     if (m) {
       const okning = m.d > 0;
       const ton: Huvudpunkt["ton"] = m.k.riktning === "neutral" ? "neutral" : okning === (m.k.riktning === "hog") ? "positiv" : "negativ";
-      reservera({ text: `${m.k.namn} ${okning ? "ökade" : "minskade"} med ${forandringText(Math.abs(m.d), m.k.format)} jämfört med föregående ${fg}.`, kpi_id: m.k.id, ton });
+      reservera({ text: `${subjekt(m.k.namn)} ${okning ? "ökade" : "minskade"} med ${forandringText(Math.abs(m.d), m.k.format)} jämfört med föregående ${periodord(m.k)}.`, kpi_id: m.k.id, ton });
     }
   }
 
   const statusbyten: { p: Huvudpunkt; vikt: number }[] = [];
   for (const k of kpier) {
-    if (!k.status || reserverade.has(k.id)) continue;
+    if (!k.status || k.vy || reserverade.has(k.id)) continue;
     const ts = k.serier[k.fokus]?.tidsserie ?? [];
     let fore = k.status_fg;
     for (let j = sistaMedVarde(ts) - 1; !fore && j >= 0; j--) if (ts[j].varde !== null) fore = ts[j].signal ?? undefined;
     if (!fore || fore === k.status) continue;
     statusbyten.push({
-      p: { text: `${k.namn} ${NU[k.status]}, efter att ${FORE[fore]} föregående ${fg}.`, kpi_id: k.id, ton: STATUS_RANG[k.status] > STATUS_RANG[fore] ? "positiv" : "negativ" },
+      p: { text: `${subjekt(k.namn)} ${NU[k.status]}, efter att ${FORE[fore]} föregående ${periodord(k)}.`, kpi_id: k.id, ton: STATUS_RANG[k.status] > STATUS_RANG[fore] ? "positiv" : "negativ" },
       vikt: Math.abs(STATUS_RANG[k.status] - STATUS_RANG[fore]),
     });
   }
   statusbyten.sort((a, b) => b.vikt - a.vikt);
 
   const byten = statusbyten.map((s) => s.p);
+  const egna = forst.filter((punkt) => !reserverade.has(punkt.kpi_id ?? "")).slice(0, 3);
+  if (egna.length) return [...egna, ...placeringar, ...byten].slice(0, 6);
   return [...byten.slice(0, 3), ...placeringar, ...byten.slice(3)].slice(0, 6);
 }

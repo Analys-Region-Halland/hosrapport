@@ -7,9 +7,11 @@
 // finns visar rutan siffrorna och skriver "Hämtar indikatorerna …" i listan.
 
 import { useEffect, useState } from "react";
-import { laddaKapitel } from "../data/laddning";
 import type { KapitelModell, KpiModell, Status, VyId } from "../data/modell";
+import type { Tidslage } from "../nav/route";
 import { oversiktRader } from "../rapport/oversikt";
+import { laddaITidslage } from "../rapport/ramData";
+import { TOM_RAKNING, type StatusRakning } from "./startModell";
 
 export interface StatusIndikator {
   kpiId: string;
@@ -27,37 +29,61 @@ export interface StatusIndikator {
   kap: KapitelModell;
 }
 
-/** Kapitlets indikatorer med status, i kapitlets ordning. */
+/**
+ * Kapitlets indikatorer med status, i kapitlets ordning. De tillagda öppna
+ * måtten är inte med, precis som i manifestets räkning: listan bakom en siffra
+ * ska ha lika många rader som siffran säger.
+ */
 export function statusIndikatorer(kap: KapitelModell, vy: VyId): StatusIndikator[] {
+  const kpier = new Map(kap.kpier.map((kpi) => [kpi.id, kpi]));
   return oversiktRader(kap)
-    .filter((r): r is typeof r & { status: Status } => r.status !== null)
+    .filter((r): r is typeof r & { status: Status } => r.status !== null && !kpier.get(r.kpiId)?.tillagg)
     .map((r) => ({
       kpiId: r.kpiId, nummer: r.nummer, namn: r.namn, status: r.status, kapitelId: kap.id, kapitelNamn: kap.namn, vy,
-      avsnitt: r.grupp?.namn, kpi: kap.kpier.find((k) => k.id === r.kpiId), kap,
+      avsnitt: r.grupp?.namn, kpi: kpier.get(r.kpiId), kap,
     }));
 }
 
-/** Listorna per kapitel, hämtade i bakgrunden. Tom karta tills de finns. */
-export function useStatusIndikatorer(kapitel: readonly { id: string; vy: VyId }[] | null): Map<string, StatusIndikator[]> {
-  const [listor, setListor] = useState<Map<string, StatusIndikator[]>>(() => new Map());
-  const nyckel = kapitel?.map((k) => `${k.vy}-${k.id}`).join(",") ?? "";
+/** Statusräkningen ur listan. I läget Senaste månad finns ingen räkning i manifestet. */
+export function raknaLista(lista: readonly StatusIndikator[]): StatusRakning {
+  const antal = { ...TOM_RAKNING };
+  for (const rad of lista) antal[rad.status]++;
+  return antal;
+}
+
+export interface Kapitellista { lista: StatusIndikator[]; kap: KapitelModell }
+export interface Kapitellistor {
+  /** Per kapitel-id. Tom karta tills kapitlen finns. */
+  per: ReadonlyMap<string, Kapitellista>;
+  /** Minst ett kapitel gick inte att hämta. */
+  fel: boolean;
+}
+
+const INGA: Kapitellistor = { per: new Map(), fel: false };
+
+/** Listorna per kapitel i rapportens tidsläge, hämtade i bakgrunden. */
+export function useStatusIndikatorer(kapitel: readonly { id: string; vy: VyId }[] | null, tid: Tidslage = "ar"): Kapitellistor {
+  const nyckel = `${tid};${kapitel?.map((k) => `${k.vy}-${k.id}`).join(",") ?? ""}`;
+  const [svar, setSvar] = useState<{ nyckel: string; listor: Kapitellistor }>({ nyckel, listor: INGA });
   useEffect(() => {
     if (!kapitel?.length) return;
     let avbruten = false;
-    // Efter att sidan ritats, så att hämtningen inte konkurrerar med första bilden
+    const lagg = (andra: (nu: Kapitellistor) => Kapitellistor) => {
+      if (!avbruten) setSvar((nu) => ({ nyckel, listor: andra(nu.nyckel === nyckel ? nu.listor : INGA) }));
+    };
+    // Året hämtas efter att sidan ritats, så att det inte konkurrerar med första
+    // bilden. Senaste månad har läsaren bett om, och siffrorna väntar på den.
     const start = setTimeout(() => {
       for (const k of kapitel) {
-        laddaKapitel(k.vy, k.id).then(
-          (kap) => {
-            if (avbruten) return;
-            setListor((m) => new Map(m).set(k.id, statusIndikatorer(kap, k.vy)));
-          },
-          () => { /* listan saknas; rutan visar bara siffrorna */ },
+        laddaITidslage(k.vy, k.id, tid).then(
+          (kap) => lagg((nu) => ({ ...nu, per: new Map(nu.per).set(k.id, { lista: statusIndikatorer(kap, k.vy), kap }) })),
+          // Utan listan visar rutan bara siffrorna
+          () => lagg((nu) => ({ ...nu, fel: true })),
         );
       }
-    }, 300);
+    }, tid === "senaste" ? 0 : 300);
     return () => { avbruten = true; clearTimeout(start); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nyckel]);
-  return listor;
+  return svar.nyckel === nyckel ? svar.listor : INGA;
 }

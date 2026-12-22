@@ -37,8 +37,9 @@ export function uppdateringsFalt(
   const falt: UppdateringsFalt[] = [{ etikett: start ? "Senast uppdaterad" : "Uppdaterad", varde: datum(byggdatum) }];
   // Ett kapitel med egen period (kontrakt v2) visar sin egen, inte vyns
   const period = kapitelPeriod ? versalStart(kapitelPeriod.text) : post.period;
-  const nasta = kapitelPeriod?.nasta ?? post.nasta_period?.datum;
-  if (period) falt.push({ etikett: start ? "Senaste årsdata" : "Senaste data", varde: period });
+  // och vyns nästa datum säger inget om ett kapitel som följer sin egen källa
+  const nasta = kapitelPeriod ? kapitelPeriod.nasta : post.nasta_period?.datum;
+  if (period) falt.push({ etikett: start && !kapitelPeriod ? "Senaste årsdata" : "Senaste data", varde: period });
   if (nasta) falt.push({ etikett: "Nästa uppdatering", varde: datum(nasta) });
   return falt;
 }

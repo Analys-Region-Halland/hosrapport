@@ -183,6 +183,24 @@
     padding-left: 1.2em;
   }
 
+  /* Länk inom rapporten i ett svar (stilguiden 2.4) */
+  .lank {
+    color: var(--farg-fokus);
+    font-weight: var(--typ-granssnitt-viktStark);
+    text-decoration-line: underline;
+    text-decoration-thickness: var(--typ-lank-understrykning);
+    text-underline-offset: var(--typ-lank-avstand);
+  }
+
+  .lank:hover {
+    text-decoration-thickness: var(--typ-lank-understrykningHover);
+  }
+
+  .lank:focus-visible {
+    outline: var(--komponent-fokusring-bredd) solid var(--farg-fokusring);
+    outline-offset: var(--komponent-fokusring-avstand);
+  }
+
   .vantar {
     margin: 0;
     color: var(--farg-text2);

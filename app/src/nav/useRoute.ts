@@ -17,13 +17,19 @@
 // Lyssnarna installeras först när någon prenumererar, så gamla appen påverkas inte.
 //
 // Tillägg i WP10: när en kapiteladress pekar på ett block med en figur men
-// saknar v och e (läspositionen, länkar till en indikator) tas figurens läge
+// saknar p, v och e (läspositionen, länkar till en indikator) tas figurens läge
 // med ur registret i nav/figurlage.ts, så att adressen, uppdatering och bakåt
 // landar i samma läge som figuren står i.
+//
+// Tidsläget (2026-12-17): året eller senaste månaden följer med från sida till
+// sida. Adressen gäller, och på sidor utan tidsläge (begreppen, läsanvisningen)
+// minns routern det senaste. En länk som inte säger något ärver läget.
 
 import { useSyncExternalStore } from "react";
-import { figurlage } from "./figurlage";
-import { format, gammaltAnkare, harVy, parse, skrivOmGammalt, START, type Route } from "./route";
+import { anmalFigurlage, figurlage, rentLage, type Figurlage } from "./figurlage";
+import {
+  format, gammaltAnkare, harTidslage, harVy, medTidslage, parse, skrivOmGammalt, START, type Route, type Tidslage,
+} from "./route";
 
 export interface RouteTillstand {
   route: Route;
@@ -69,6 +75,8 @@ export interface Router {
   tillstand(): RouteTillstand;
   prenumerera(lyssnare: () => void): () => void;
   navigera: Navigera;
+  /** Rapportens tidsläge: adressens, eller det senaste på en sida som saknar det. */
+  tidslage(): Tidslage;
   /** Läspositionen från scroll-spionen. Skrivs med replaceState efter en paus. */
   uppdateraLasposition(i: string | undefined): void;
   /** Skriver en väntande läsposition direkt. */
@@ -81,14 +89,14 @@ export interface Router {
 export const LASPOSITION_FORDROJNING = 600;
 
 /**
- * En kapiteladress som pekar på ett block utan v och e får blockets figurläge
- * ur registret (WP10): en länk till en indikator vars figur läsaren borrat ned
- * i står i samma läge som figuren. Adresser med egen v eller e lämnas.
+ * En kapiteladress som pekar på ett block utan p, v och e får blockets
+ * figurläge ur registret (WP10): en länk till en indikator vars figur läsaren
+ * borrat ned i står i samma läge som figuren. Adresser med eget läge lämnas.
  */
 function medFigurlage(till: Route): Route {
-  if (till.sida !== "kapitel" || !till.i || till.v || till.e) return till;
+  if (till.sida !== "kapitel" || !till.i || till.p || till.v || till.e) return till;
   const lage = figurlage(till.i);
-  return lage ? { ...till, ...(lage.v ? { v: lage.v } : {}), ...(lage.e ? { e: lage.e } : {}) } : till;
+  return lage ? { ...till, ...rentLage(lage) } : till;
 }
 
 export function skapaRouter(plats: Plats, fordrojning = LASPOSITION_FORDROJNING): Router {
@@ -115,6 +123,9 @@ export function skapaRouter(plats: Plats, fordrojning = LASPOSITION_FORDROJNING)
 
   let t = las("start", undefined, 0);
   let kandHash = plats.hash();
+  let tid: Tidslage = "ar";
+  const minnsTid = () => { if (harTidslage(t.route)) tid = t.route.tid ?? "ar"; };
+  minnsTid();
 
   /** Skriver adressen i kanonisk form utan ny historikpost. */
   function kanonisera(): void {
@@ -137,6 +148,7 @@ export function skapaRouter(plats: Plats, fordrojning = LASPOSITION_FORDROJNING)
     if (plats.hash() === kandHash) return;
     avbrytVantande(); // positionen hörde till posten läsaren lämnade
     t = las("historik", t.route, t.nr + 1);
+    minnsTid();
     kanonisera();
     meddela();
   }
@@ -148,7 +160,7 @@ export function skapaRouter(plats: Plats, fordrojning = LASPOSITION_FORDROJNING)
     const fokus = a.fokus ?? (!ersatt && rulla);
     if (ersatt) avbrytVantande();
     else skrivLasposition();
-    const route = parse(format(medFigurlage(till)));
+    const route = parse(format(medTidslage(medFigurlage(till), tid)));
     const hash = format(route);
     if (hash !== plats.hash()) {
       if (ersatt) plats.ersatt(hash);
@@ -156,6 +168,7 @@ export function skapaRouter(plats: Plats, fordrojning = LASPOSITION_FORDROJNING)
     }
     kandHash = plats.hash();
     t = { route, kalla: "navigering", rulla, fokus, nr: t.nr + 1, ankare: null, utanVy: a.utanVy ?? false };
+    minnsTid();
     meddela();
   };
 
@@ -165,7 +178,7 @@ export function skapaRouter(plats: Plats, fordrojning = LASPOSITION_FORDROJNING)
     avbrytVantande();
     const r = t.route;
     if (r.sida !== "kapitel" || r.i === i) return;
-    // v och e beskriver figuren i det gamla blocket och följer inte med; det
+    // p, v och e beskriver figuren i det gamla blocket och följer inte med; det
     // nya blockets figur har sitt eget läge i registret, som navigera tar med (WP10)
     navigera({ sida: "kapitel", id: r.id, vy: r.vy, ...(i ? { i } : {}), ...(r.red ? { red: true } : {}) }, { ersatt: true, rulla: false });
   }
@@ -181,6 +194,7 @@ export function skapaRouter(plats: Plats, fordrojning = LASPOSITION_FORDROJNING)
 
   return {
     tillstand: () => t,
+    tidslage: () => tid,
     prenumerera(l) {
       if (!installerad) {
         installerad = true;
@@ -236,6 +250,20 @@ function router(): Router {
 /** Navigerar till en adress. Förval: pushState, rulla till i, flytta fokus dit. */
 export const navigera: Navigera = (till, alt) => router().navigera(till, alt);
 
+/**
+ * Skriver ett nytt figurläge från läsaren: till registret och, när läsaren står
+ * i kapitlet, till adressen (replaceState, ingen rullning och ingen ny post).
+ */
+export function skrivFigurlage(kapitelId: string, blockId: string, lage: Figurlage): void {
+  anmalFigurlage(blockId, lage);
+  const nu = aktuellRoute();
+  if (nu.sida !== "kapitel" || nu.id !== kapitelId) return;
+  const till: Route = { sida: "kapitel", id: nu.id, vy: nu.vy, ...rentLage(lage) };
+  till.i = blockId;
+  if (nu.red) till.red = true;
+  navigera(till, { ersatt: true, rulla: false, fokus: false });
+}
+
 /** Läspositionen från scroll-spionen; skrivs till adressen med fördröjd replaceState. */
 export function uppdateraLasposition(i: string | undefined): void {
   router().uppdateraLasposition(i);
@@ -257,6 +285,13 @@ const tillstand = () => router().tillstand();
 /** Hela tillståndet, för ramen (rullning och väntande ankare). */
 export function useRouteTillstand(): RouteTillstand {
   return useSyncExternalStore(prenumerera, tillstand, tillstand);
+}
+
+const tidslage = (): Tidslage => (typeof location === "undefined" ? "ar" : router().tidslage());
+
+/** Rapportens tidsläge, för länkarna och väljaren. Utan webbläsare (tester): året. */
+export function useTidslage(): Tidslage {
+  return useSyncExternalStore(prenumerera, tidslage, tidslage);
 }
 
 /** Aktuell adress och navigera. */

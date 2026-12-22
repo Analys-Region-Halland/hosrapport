@@ -134,7 +134,9 @@ export function underlag(kpi: KpiModell, kap: KapitelModell, ctx: SpecKontext): 
 
 /** Visningarna som datan räcker till, i flikordning. */
 export function tillgangliga(u: Underlag): VisningId[] {
-  const ut: VisningId[] = ["tid"];
+  // Ett enda mättillfälle har ingen utveckling att visa: regionerna rangordnas i stället
+  const enPeriod = u.tidTyp === "regioner" && punkter(u, u.fokusId).filter((p) => p.varde !== null).length < 2;
+  const ut: VisningId[] = enPeriod ? [] : ["tid"];
   if (u.regioner.length) ut.push("rang");
   // En enhet (efter nedborrning) får sin placering bland syskonen över tid
   else if (u.kap.rangordningOverTid && u.syskon.length >= 2 && u.kpi.riktning !== "neutral" && u.vy !== "dag" && u.vy !== "vecka") ut.push("rang");
@@ -148,9 +150,10 @@ export function tillgangliga(u: Underlag): VisningId[] {
 /** Dimensionens nivå (yrkeskategori, fas). */
 export const dimensionNiva = (und: Underlag): Niva => und.dimension[0]?.niva ?? "yrkeskategori";
 
-/** Den begärda visningen, eller "tid" om datan inte räcker till den. */
+/** Den begärda visningen, eller den förvalda om datan inte räcker till den. */
 export function giltigVisning(u: Underlag, visning: VisningId): VisningId {
-  return tillgangliga(u).includes(visning) ? visning : "tid";
+  const finns = tillgangliga(u);
+  return finns.includes(visning) ? visning : finns[0] ?? "tid";
 }
 
 /** Barnens nivå (alla barn har normalt samma). */

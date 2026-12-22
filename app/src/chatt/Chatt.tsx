@@ -1,29 +1,36 @@
-// chatt/Chatt.tsx: panelen "Fråga om kapitlet". Läsaren ställer frågor om
-// kapitlet och Claude Haiku svarar ur kapitlets data (chatt/kontext.ts) via
-// chattservern (server/chatt.ts). Försök (december 2026).
+// chatt/Chatt.tsx: chattpanelen. Läsaren ställer frågor och Claude Haiku svarar
+// ur ett underlag via chattservern (server/chatt.ts). Två varianter:
+// KapitelChatt, "Fråga om kapitlet" i kapitlets verktygsrad (underlag
+// chatt/kontext.ts), och startsidans "Fråga om rapporten"
+// (chatt/RapportChatt.tsx, underlag chatt/rapportkontext.ts). Försök (december 2026).
 //
 // Beteende
 // - Icke-modal dialog i en portal: läsaren kan rulla i rapporten medan panelen
 //   är öppen. Kort nere till höger från 640 px, ark från nederkanten under.
 // - Escape (via lagerstapeln) och Stäng stänger; fokus går tillbaka till
-//   knappen i verktygsraden. Samtalet ligger kvar tills kapitel eller vy byts
-//   (Ram ger komponenten en nyckel per kapitel och vy) eller läsaren börjar om.
+//   knappen som öppnade panelen. Samtalet ligger kvar tills kapitel eller vy
+//   byts (Ram ger komponenten en nyckel per kapitel och vy) eller läsaren börjar om.
 // - Svaret visas medan det skrivs. Loggen är aria-busy under tiden, så att
 //   skärmläsaren läser svaret först när det är klart.
+// - Länkar i svaret ([text](#/adress)) blir länkar inom rapporten, men bara när
+//   adressen står i underlaget (chatt/svartext.ts). Ett klick stänger panelen
+//   och går dit.
 
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { KapitelModell, VyId } from "../data/modell";
+import Lank from "../nav/Lank";
+import { parse } from "../nav/route";
 import Knapp from "../ui/Knapp";
 import { useLager } from "../ui/lager";
 import { ChattFel, stallFraga } from "./klient";
 import { kapitelTillKontext } from "./kontext";
-import { GRANS, type ChattMeddelande } from "./protokoll";
+import { GRANS, type ChattMeddelande, type ChattOmfang } from "./protokoll";
+import { delaSvar, type Bit } from "./svartext";
 import s from "./Chatt.module.css";
 
-export interface ChattProps {
-  kapitel: KapitelModell;
-  vy: VyId;
+/** Det alla varianter har gemensamt: öppen, stäng och knappen som öppnar. */
+export interface ChattPanelProps {
   oppen: boolean;
   onStang(): void;
   /** Knappen som öppnar panelen. Får fokus när panelen stängs. */
@@ -32,13 +39,18 @@ export interface ChattProps {
   id: string;
 }
 
-const FORSLAG = [
-  "Vad är det viktigaste i kapitlet?",
-  "Vilka indikatorer har avvikelse, och vad kan det bero på?",
-  "Vad har förändrats sedan föregående period?",
-];
+export interface ChattProps extends ChattPanelProps {
+  /** Underlaget Claude svarar ur. null medan det hämtas. */
+  kontext: string | null;
+  omfang: ChattOmfang;
+  rubrik: string;
+  /** Texten överst i ett tomt samtal. */
+  intro: ReactNode;
+  forslag: readonly string[];
+  platshallare: string;
+}
 
-export default function Chatt({ kapitel, vy, oppen, onStang, ankare, id }: ChattProps): ReactNode {
+export default function Chatt({ kontext, omfang, rubrik, intro, forslag, platshallare, oppen, onStang, ankare, id }: ChattProps): ReactNode {
   const [meddelanden, setMeddelanden] = useState<ChattMeddelande[]>([]);
   const [utkast, setUtkast] = useState("");
   const [skriver, setSkriver] = useState(false);
@@ -49,7 +61,6 @@ export default function Chatt({ kapitel, vy, oppen, onStang, ankare, id }: Chatt
   const loggRef = useRef<HTMLDivElement>(null);
   const rubrikId = useId();
   const faltId = useId();
-  const kontext = useMemo(() => kapitelTillKontext(kapitel, vy), [kapitel, vy]);
 
   // Stabil stängfunktion för lagerstapeln (ui/lager.ts)
   const onStangRef = useRef(onStang);
@@ -72,10 +83,19 @@ export default function Chatt({ kapitel, vy, oppen, onStang, ankare, id }: Chatt
   }, [meddelanden, fel]);
 
   const fullt = meddelanden.length + 2 > GRANS.meddelanden;
+  const giltig = useCallback((adress: string) => kontext !== null && kontext.includes(adress), [kontext]);
+
+  // Ett vanligt klick på en länk i svaret: panelen stängs och rapporten går dit
+  // (Lank navigerar). Med modifierare öppnas länken i ny flik och panelen ligger kvar.
+  const vidLank = (handelse: MouseEvent<HTMLAnchorElement>) => {
+    if (handelse.button === 0 && !handelse.metaKey && !handelse.ctrlKey && !handelse.shiftKey && !handelse.altKey) {
+      onStangRef.current();
+    }
+  };
 
   const skicka = async (text: string) => {
     const fraga = text.trim().slice(0, GRANS.fraga);
-    if (!fraga || skriver || fullt) return;
+    if (!fraga || skriver || fullt || kontext === null) return;
     const fore = meddelanden;
     const historik: ChattMeddelande[] = [...fore, { roll: "user", text: fraga }];
     setMeddelanden([...historik, { roll: "assistant", text: "" }]);
@@ -87,7 +107,7 @@ export default function Chatt({ kapitel, vy, oppen, onStang, ankare, id }: Chatt
     avbrytRef.current = avbryt;
     let mottaget = "";
     try {
-      const resultat = await stallFraga({ kontext, meddelanden: historik }, (delta) => {
+      const resultat = await stallFraga({ kontext, omfang, meddelanden: historik }, (delta) => {
         mottaget += delta;
         const nu = mottaget;
         setMeddelanden((lista) => [...lista.slice(0, -1), { roll: "assistant", text: nu }]);
@@ -126,10 +146,10 @@ export default function Chatt({ kapitel, vy, oppen, onStang, ankare, id }: Chatt
   if (!oppen || typeof document === "undefined") return null;
 
   return createPortal(
-    <section id={id} role="dialog" aria-modal="false" aria-labelledby={rubrikId} className={s.panel} data-chatt="">
+    <section id={id} role="dialog" aria-modal="false" aria-labelledby={rubrikId} className={s.panel} data-chatt={omfang}>
       <div className={s.huvud}>
         <h2 id={rubrikId} className={s.rubrik}>
-          <span className={s.ikon} aria-hidden="true">✦</span>Fråga om kapitlet
+          <span className={s.ikon} aria-hidden="true">✦</span>{rubrik}
         </h2>
         {meddelanden.length > 0 && <Knapp onClick={borjaOm}>Börja om</Knapp>}
         <button type="button" className={s.stang} onClick={stang}>Stäng</button>
@@ -138,18 +158,18 @@ export default function Chatt({ kapitel, vy, oppen, onStang, ankare, id }: Chatt
       <div ref={loggRef} className={s.logg} role="log" aria-live="polite" aria-busy={skriver}>
         {meddelanden.length === 0 ? (
           <div className={s.tom}>
-            <p className={s.intro}>
-              Ställ en fråga om kapitlet {kapitel.namn}. Svaren skrivs av AI (Claude Haiku) utifrån kapitlets
-              siffror och texter och kan bli fel, så kontrollera det viktiga i rapporten.
-              {kapitel.syntetisk && " Kapitlet bygger på påhittade exempeldata."} Skriv inte in personuppgifter.
-            </p>
-            <ul className={s.forslag} aria-label="Förslag på frågor">
-              {FORSLAG.map((forslag) => (
-                <li key={forslag}>
-                  <button type="button" className={s.forslagKnapp} onClick={() => void skicka(forslag)}>{forslag}</button>
-                </li>
-              ))}
-            </ul>
+            <p className={s.intro}>{intro}</p>
+            {kontext === null ? (
+              <p className={s.vantar} role="status">Hämtar rapportens innehåll …</p>
+            ) : (
+              <ul className={s.forslag} aria-label="Förslag på frågor">
+                {forslag.map((text) => (
+                  <li key={text}>
+                    <button type="button" className={s.forslagKnapp} onClick={() => void skicka(text)}>{text}</button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         ) : (
           meddelanden.map((meddelande, index) =>
@@ -160,7 +180,7 @@ export default function Chatt({ kapitel, vy, oppen, onStang, ankare, id }: Chatt
             ) : (
               <div key={index} className={s.svar}>
                 <p className={s.kicker}><span aria-hidden="true">✦ </span>AI-svar</p>
-                {meddelande.text ? <Svartext text={meddelande.text} /> : <p className={s.vantar}>Skriver …</p>}
+                {meddelande.text ? <Svartext text={meddelande.text} giltig={giltig} vidLank={vidLank} /> : <p className={s.vantar}>Skriver …</p>}
               </div>
             ),
           )
@@ -180,7 +200,7 @@ export default function Chatt({ kapitel, vy, oppen, onStang, ankare, id }: Chatt
             rows={2}
             value={utkast}
             maxLength={GRANS.fraga}
-            placeholder="Skriv en fråga om kapitlet"
+            placeholder={platshallare}
             onChange={(handelse) => setUtkast(handelse.target.value)}
             onKeyDown={vidTangent}
           />
@@ -188,7 +208,7 @@ export default function Chatt({ kapitel, vy, oppen, onStang, ankare, id }: Chatt
             {skriver ? (
               <Knapp typ="meny" onClick={avbryt}>Avbryt</Knapp>
             ) : (
-              utkast.trim() && <Knapp typ="meny" onClick={() => void skicka(utkast)}>Skicka</Knapp>
+              utkast.trim() && kontext !== null && <Knapp typ="meny" onClick={() => void skicka(utkast)}>Skicka</Knapp>
             )}
           </div>
         </div>
@@ -198,18 +218,65 @@ export default function Chatt({ kapitel, vy, oppen, onStang, ankare, id }: Chatt
   );
 }
 
-/** Svaret som stycken; rader som börjar med bindestreck blir en lista. */
-function Svartext({ text }: { text: string }): ReactNode {
-  const ren = text.replace(/\*\*(.+?)\*\*/g, "$1");
-  return ren.split(/\n{2,}/).map((stycke, index) => {
-    const rader = stycke.split("\n").filter((rad) => rad.trim());
-    if (rader.length > 0 && rader.every((rad) => /^\s*[-•]\s/.test(rad))) {
-      return (
-        <ul key={index} className={s.lista}>
-          {rader.map((rad, radIndex) => <li key={radIndex}>{rad.replace(/^\s*[-•]\s/, "")}</li>)}
-        </ul>
-      );
-    }
-    return <p key={index} className={s.stycke}>{stycke}</p>;
-  });
+interface SvartextProps {
+  text: string;
+  giltig(adress: string): boolean;
+  vidLank(handelse: MouseEvent<HTMLAnchorElement>): void;
+}
+
+/** Svaret som stycken och listor, med länkar inom rapporten. */
+function Svartext({ text, giltig, vidLank }: SvartextProps): ReactNode {
+  const bitar = (lista: Bit[]) =>
+    lista.map((bit, index) =>
+      bit.typ === "lank" ? (
+        <Lank key={index} till={parse(bit.adress)} className={s.lank} onClick={vidLank}>{bit.text}</Lank>
+      ) : (
+        bit.text
+      ),
+    );
+  return delaSvar(text, giltig).map((block, index) =>
+    block.typ === "lista" ? (
+      <ul key={index} className={s.lista}>
+        {block.punkter.map((punkt, punktIndex) => <li key={punktIndex}>{bitar(punkt)}</li>)}
+      </ul>
+    ) : (
+      <p key={index} className={s.stycke}>{bitar(block.bitar)}</p>
+    ),
+  );
+}
+
+// ════════════════════════════════════════════════════════════
+//  Kapitlets chatt: "Fråga om kapitlet" i verktygsraden
+// ════════════════════════════════════════════════════════════
+
+const KAPITELFORSLAG = [
+  "Vad är det viktigaste i kapitlet?",
+  "Vilka indikatorer har avvikelse, och vad kan det bero på?",
+  "Vad har förändrats sedan föregående period?",
+];
+
+export interface KapitelChattProps extends ChattPanelProps {
+  kapitel: KapitelModell;
+  vy: VyId;
+}
+
+export function KapitelChatt({ kapitel, vy, ...panel }: KapitelChattProps): ReactNode {
+  const kontext = useMemo(() => kapitelTillKontext(kapitel, vy), [kapitel, vy]);
+  return (
+    <Chatt
+      {...panel}
+      kontext={kontext}
+      omfang="kapitel"
+      rubrik="Fråga om kapitlet"
+      intro={
+        <>
+          Ställ en fråga om kapitlet {kapitel.namn}. Svaren skrivs av AI (Claude Haiku) utifrån kapitlets
+          siffror och texter och kan bli fel, så kontrollera det viktiga i rapporten.
+          {kapitel.syntetisk && " Kapitlet bygger på påhittade exempeldata."} Skriv inte in personuppgifter.
+        </>
+      }
+      forslag={KAPITELFORSLAG}
+      platshallare="Skriv en fråga om kapitlet"
+    />
+  );
 }

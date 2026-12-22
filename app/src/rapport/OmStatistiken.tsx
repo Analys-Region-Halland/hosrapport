@@ -13,6 +13,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import Prosa from "../begrepp/Prosa";
 import { BEGREPP, hittaBegrepp } from "../begrepp/register";
+import { kapitelInfo } from "../data/kapitelinfo";
 import type { KallaRef, KapitelModell, Status } from "../data/modell";
 import { forstaLiten } from "../data/normalisera";
 import Lank from "../nav/Lank";
@@ -28,7 +29,9 @@ export interface OmStatistikenProps {
 
 const RUBRIK_ID = `${KAPITELBLOCK.om}-rubrik`;
 
-const SA_SKAPAS =
+const SA_SKAPAS_OPPEN =
+  "Analyserna vid indikatorerna, avsnittens inledningar och punkterna under Det viktigaste är AI-analys. De är skrivna av en språkmodell ur rapportens data, och varje tal har prövats mot datan. En text visas bara så länge siffrorna är desamma som när den skrevs. Kommer nya siffror, eller väljer du månad eller kvartal, visas i stället en text som räknas fram med fasta regler. Möjliga förklaringar i texterna är inte granskade av verksamheten. Mer om vad som påverkar värdet står i fördjupningen under varje figur och i verksamhetens kommentar.";
+const SA_SKAPAS_INTERN =
   "Analyserna vid indikatorerna och punkterna under Det viktigaste är AI-analys. De skrivs automatiskt med fasta regler ur rapportens data, så att samma läge alltid beskrivs på samma sätt. Texten beskriver vad datan visar, inte varför. Förklaringar står i fördjupningen under varje figur och i verksamhetens kommentar.";
 
 const STATUSAR: Status[] = ["gron", "gul", "rod"];
@@ -77,7 +80,7 @@ export default function OmStatistiken({ kapitel }: OmStatistikenProps): ReactNod
 
         <div className={s.del}>
           <h3 className={t.blockrubrik}>Så skapas texten</h3>
-          <Prosa text={SA_SKAPAS} redan={redan} className={t.brod} />
+          <Prosa text={kapitelInfo(kapitel.id)?.datatyp === "oppen" ? SA_SKAPAS_OPPEN : SA_SKAPAS_INTERN} redan={redan} className={t.brod} />
         </div>
 
         <div className={s.del}>

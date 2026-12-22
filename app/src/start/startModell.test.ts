@@ -128,21 +128,26 @@ describe("byggStartModell", () => {
     expect(antalMedStatus(k2.status)).toBe(0);
   });
 
-  it("rapportens manifest ger 32 i fas, 27 bevaka och 35 avvikelse i åtta kapitel (beskrivande mått räknas inte)", () => {
+  it("rapportens manifest ger tio kapitel, och läget är summan av kapitlens status i öppningsvyn", () => {
     const r = byggStartModell(MANIFEST, TEMAN);
-    // SKR-kapitlen i årsvyn, Tillgänglighet och akutflödet i månadsvyn (KAPITELVY)
-    expect(r.lage).toEqual({ gron: 32, gul: 27, rod: 35 });
-    expect(r.teman.map((t) => t.id)).toEqual(["patienten", "kvalitet", "resultat", "internt"]);
+    // SKR-kapitlen i årsvyn, Tillgänglighet och akutflödet i månadsvyn (ramData.oppningsvy)
+    // Bara rapportens egna indikatorer räknas; de tillagda öppna måtten har sin status i kapitlen
+    expect(antalMedStatus(r.lage)).toBe(94);
+    expect(r.tillagg).toBeGreaterThan(200);
+    expect(r.teman.flatMap((t) => t.kapitel).filter((k) => k.tillagg === 0).map((k) => k.id)).toEqual(["tillganglighet", "akutflode"]);
+    expect(r.teman.map((t) => t.id)).toEqual(["patienten", "kvalitet", "halsa", "resurser", "internt"]);
     const kapitel = r.teman.flatMap((t) => t.kapitel);
-    expect(kapitel.map((k) => k.nummer)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
-    expect(kapitel.map((k) => k.vy)).toEqual(["ar", "ar", "ar", "ar", "ar", "ar", "manad", "manad"]);
-    expect(kapitel[6]).toMatchObject({ id: "tillganglighet", status: { gron: 5, gul: 6, rod: 6 } });
-    expect(kapitel[7]).toMatchObject({ id: "akutflode", status: { gron: 3, gul: 1, rod: 0 } });
-    expect(kapitel[0].meta).toEqual(["14 indikatorer", "årlig", "Hälso- och sjukvårdsbarometern, Nationell patientenkät"]);
+    expect(kapitel.map((k) => k.nummer)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(kapitel.map((k) => k.vy)).toEqual(["ar", "ar", "ar", "ar", "ar", "ar", "ar", "ar", "manad", "manad"]);
+    // De två kapitlen med bara öppna mått räknas inte i läget
+    expect(kapitel.filter((k) => antalMedStatus(k.status) === 0).map((k) => k.id)).toEqual(["befolkningens-halsa", "personal-och-vardplatser"]);
+    expect(kapitel[8]).toMatchObject({ id: "tillganglighet", status: { gron: 5, gul: 6, rod: 6 } });
+    expect(kapitel[9]).toMatchObject({ id: "akutflode", status: { gron: 3, gul: 1, rod: 0 } });
+    expect(kapitel[0].meta).toEqual([`${kapitel[0].antal} indikatorer`, "årlig", "Hälso- och sjukvårdsbarometern, Nationell patientenkät, 1177:s e-tjänster"]);
     expect(summeraStatus(kapitel.map((k) => k.status))).toEqual(r.lage);
   });
 
   it("tål ett tomt manifest", () => {
-    expect(byggStartModell({}, TEMAN)).toEqual({ lage: { gron: 0, gul: 0, rod: 0 }, teman: [] });
+    expect(byggStartModell({}, TEMAN)).toEqual({ lage: { gron: 0, gul: 0, rod: 0 }, tillagg: 0, teman: [] });
   });
 });

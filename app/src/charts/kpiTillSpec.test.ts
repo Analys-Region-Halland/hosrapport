@@ -63,7 +63,10 @@ describe.each(kapitel)("kpiTillSpec för $fil", ({ kap, vy }) => {
   it("ger en spec för varje indikator och visning utan att kasta", () => {
     for (const kpi of kap.kpier) {
       const vis = visningar(kpi, kap, { vy });
-      expect(vis[0].id).toBe("tid");
+      // Ett enda mättillfälle bland regionerna öppnas i rangordningen, annat i utvecklingen
+      const perioder = kpi.serier[kpi.fokus].tidsserie.filter((p) => p.varde !== null).length;
+      const regioner = kap.enheter.some((e) => e.niva === "region" && e.id !== kpi.fokus && kpi.serier[e.id]);
+      expect(vis[0].id, kpi.id).toBe(perioder < 2 && regioner ? "rang" : "tid");
       expect(vis.length).toBeLessThanOrEqual(4);
       const kontexter: SpecKontext[] = [
         { vy },

@@ -8,7 +8,7 @@
 // senaste värden, noter och källa. Talen skrivs som i rapporten (design/format).
 
 import { EXEMPELKOMMENTARER } from "../data/exempelkommentarer";
-import { RIKET_ID, type EnhetSerie, type KapitelModell, type KpiModell, type Niva, type Punkt, type TalFormat, type VyId } from "../data/modell";
+import { RIKET_ID, vyFor, type EnhetSerie, type KapitelModell, type KpiModell, type Niva, type Punkt, type TalFormat, type VyId } from "../data/modell";
 import { BEGREPP, hittaBegrepp } from "../begrepp/register";
 import { period, plats, tal, varde } from "../design/format";
 import { byggDisposition } from "../rapport/ramDisposition";
@@ -71,7 +71,9 @@ export function kapitelTillKontext(kap: KapitelModell, vy: VyId): string {
   const rader: string[] = [];
   rader.push(`Kapitel: ${kap.namn}`);
   if (kap.dek) rader.push(`Ingress: ${utanMarkering(kap.dek)}`);
-  rader.push(`Tidsupplösning: ${VYNAMN[vy]}.`);
+  rader.push(kap.senaste
+    ? `Tidsläge: läsaren har valt Senaste månad. ${kap.senaste.antal} av ${kap.kpier.length} mått visar sin senaste månad eller sitt senaste kvartal, övriga finns bara per ${VYNAMN[vy]}. Läsaren byter med valet Visa överst i kapitlet.`
+    : `Tidsupplösning: ${VYNAMN[vy]}.`);
   if (kap.period) rader.push(`Senaste period: ${kap.period.text}.${kap.period.nasta ? ` Nästa uppdatering: ${kap.period.nasta}.` : ""}`);
   if (kap.syntetisk) rader.push("Exempeldata: siffrorna i kapitlet är påhittade och beskriver inte verkligheten.");
 
@@ -108,7 +110,8 @@ export function kapitelTillKontext(kap: KapitelModell, vy: VyId): string {
   return rader.join("\n");
 }
 
-function indikatorText(kpi: KpiModell, nummer: string, kap: KapitelModell, vy: VyId): string[] {
+function indikatorText(kpi: KpiModell, nummer: string, kap: KapitelModell, kapitelVy: VyId): string[] {
+  const vy = vyFor(kpi, kapitelVy);
   const enheter = new Map(kap.enheter.map((enhet) => [enhet.id, enhet]));
   const namn = (id: string) => enheter.get(id)?.namn ?? id;
   const vardeText = (tal_: number | null | undefined) => varde(tal_, kpi.format, "lopande");
@@ -125,8 +128,14 @@ function indikatorText(kpi: KpiModell, nummer: string, kap: KapitelModell, vy: V
   rader.push([
     `Status: ${kpi.status ? STATUSNAMN[kpi.status] : "ingen (beskrivande mått)"}`,
     `Riktning: ${RIKTNING[kpi.riktning]}`,
-    `Enhet: ${ENHETNAMN[kpi.format.enhet]}`,
+    `Enhet: ${kpi.enhetText ?? ENHETNAMN[kpi.format.enhet]}`,
   ].join(". ") + ".");
+  if (kpi.vy && kpi.upplosningar?.length) rader.push(`Värdena gäller per ${VYNAMN[kpi.vy]}.`);
+  else if (kpi.vy) rader.push(`Måttet finns bara per ${VYNAMN[kpi.vy]}, inte per ${VYNAMN[kapitelVy]}.`);
+  if (kpi.tillagg) rader.push("Öppet mått som har lagts till i kapitlet. Det ingår inte i SKR:s rapport och räknas inte i läget på startsidan.");
+  for (const annan of kpi.upplosningar ?? []) {
+    rader.push(`Finns också per ${VYNAMN[annan.vy]}, till och med ${period(annan.till, annan.vy, "lopande")}. Läsaren byter med valet Period i figuren.`);
+  }
   if (kpi.beskrivning) rader.push(`Beskrivning: ${utanMarkering(kpi.beskrivning)}`);
 
   const fakta = kpi.fakta;
@@ -153,7 +162,7 @@ function indikatorText(kpi: KpiModell, nummer: string, kap: KapitelModell, vy: V
   if (kpi.jamforelse) rader.push(`Jämförelsevärde (${kpi.jamforelse.etikett}): ${vardeText(kpi.jamforelse.varde)}.`);
   if (kpi.analystext) rader.push(`AI-analysen i rapporten: ${utanMarkering(kpi.analystext)}`);
 
-  for (const kommentar of EXEMPELKOMMENTARER[`${vy}:${kpi.id}`] ?? []) {
+  for (const kommentar of EXEMPELKOMMENTARER[`${kapitelVy}:${kpi.id}`] ?? []) {
     const text = kommentar.text.replace(/^## /gm, "").replace(/\n+/g, " ");
     rader.push(`Verksamhetens kommentar (fiktivt exempel), "${kommentar.title}": ${text}`);
   }
@@ -186,6 +195,15 @@ function indikatorText(kpi: KpiModell, nummer: string, kap: KapitelModell, vy: V
     rader.push(`Per ${NIVANAMN[niva] ?? niva}, senaste period: ${lista.join("; ")}.`);
   }
 
+  // Källväljaren: samma indikator ur en annan källa, och varför talen skiljer sig
+  if (kpi.varianter?.typ === "kalla") {
+    for (const val of kpi.varianter.val) {
+      const annan = val.kpi?.serier[kpi.fokus];
+      const punkt = annan && senastePunkt(annan.tidsserie);
+      if (punkt) rader.push(`Samma indikator enligt ${val.etikett}: ${senaste(annan)} (${period(punkt.period, vy, "lopande")}).`);
+    }
+    if (kpi.varianter.om) rader.push(`Varför källorna ger olika tal: ${kpi.varianter.om}`);
+  }
   if (kpi.noter.length) rader.push(`Noter: ${kpi.noter.map((not) => not.text).join(" ")}`);
   if (kpi.kalla) rader.push(`Källa: ${kpi.kalla.namn}.`);
   return rader;

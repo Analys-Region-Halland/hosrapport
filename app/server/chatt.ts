@@ -1,5 +1,6 @@
-// server/chatt.ts: chattens serverdel. Tar emot en fråga om ett kapitel och
-// strömmar Claudes svar tillbaka som radavgränsad JSON (src/chatt/protokoll.ts).
+// server/chatt.ts: chattens serverdel. Tar emot en fråga om ett kapitel eller,
+// från startsidan, om hela rapporten och strömmar Claudes svar tillbaka som
+// radavgränsad JSON (src/chatt/protokoll.ts).
 // Försök (december 2026).
 //
 // Hanteraren är en vanlig fetch-funktion (Request in, Response ut). Samma kod
@@ -8,7 +9,7 @@
 // webbläsaren: GitHub Pages serverar bara filer och kan inte hålla en hemlighet.
 
 import Anthropic from "@anthropic-ai/sdk";
-import { GRANS, type ChattFraga, type ChattHandelse, type ChattMeddelande } from "../src/chatt/protokoll";
+import { GRANS, type ChattFraga, type ChattHandelse, type ChattMeddelande, type ChattOmfang } from "../src/chatt/protokoll";
 
 /** Billigaste aktuella modellen: 0,10 USD per miljon tokens in, 0,50 USD ut. */
 export const MODELL = "claude-haiku-5-5";
@@ -35,6 +36,26 @@ Så svarar du:
 - Gäller frågan inte rapporten, vården i Halland eller hur statistiken ska läsas: säg vänligt att du bara svarar på frågor om rapporten.
 - Du ger inga råd om enskildas vård eller hälsa. Hänvisa då till 1177.`;
 
+// Startsidan (december 2026): läsaren vill hitta i rapporten. Svaren länkar
+// till platsen; webbläsaren gör bara adresser ur rapportdatan klickbara.
+const INSTRUKTION_RAPPORT = `Du är rapportassistenten i webbrapporten "Hälso- och sjukvården i Halland" från Region Halland. Läsaren står på rapportens startsida och vill hitta i rapporten eller få en överblick. I <rapportdata> nedan finns rapportens sidor, teman, kapitel, avsnitt och indikatorer med status, senaste värde och adress, och rapportens begrepp. Det är din enda källa.
+
+Så svarar du:
+- På svenska, kort och direkt. Oftast en till fyra meningar, det viktigaste först.
+- Frågar läsaren var något finns: peka ut kapitel, avsnitt eller indikator och länka dit. Finns det på flera ställen, nämn de mest relevanta, högst fem.
+- Skriv länkar så här: [2.3 Väntande till operation](#/kapitel/...). Använd bara adresser som står i rapportdatan, tecken för tecken. Hitta aldrig på adresser och länka aldrig utanför rapporten.
+- Finns det läsaren söker inte i rapporten: säg det, och nämn det som ligger närmast om något gör det. Gissa aldrig.
+- Varje siffra du nämner ska gå att hitta i rapportdatan. Här finns bara senaste värdet; för utveckling över tid, jämförelser och förklaringar hänvisar du till kapitlet.
+- Hänvisa till indikatorer med nummer och namn, till exempel "2.3 Väntande till operation", och säg vilket kapitel de finns i.
+- Status heter "i fas", "bevaka" och "avvikelse".
+- Skriv tal med decimalkomma och skriv ut "procent" och "procentenheter". Använd inga tankstreck.
+- Skriv ren text utan markdown utöver länkarna: inga rubriker, ingen fetstil, inga tabeller. En enkel lista med bindestreck går bra.
+- Nämner du siffror ur ett kapitel som är märkt som exempeldata: säg en gång i samtalet att de är påhittade.
+- Gäller frågan inte rapporten, vården i Halland eller hur statistiken ska läsas: säg vänligt att du bara svarar på frågor om rapporten.
+- Du ger inga råd om enskildas vård eller hälsa. Hänvisa då till 1177.`;
+
+const INSTRUKTIONER: Record<ChattOmfang, string> = { kapitel: INSTRUKTION, rapport: INSTRUKTION_RAPPORT };
+
 const RUBRIKER = { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store" };
 
 const rad = (handelse: ChattHandelse) => `${JSON.stringify(handelse)}\n`;
@@ -46,9 +67,10 @@ const felsvar = (status: number, meddelande: string) =>
 /** Kontrollerar frågans form. Ger frågan eller ett felmeddelande till läsaren. */
 export function tolkaFraga(data: unknown): ChattFraga | string {
   if (typeof data !== "object" || data === null) return "Frågan saknas.";
-  const { kontext, meddelanden } = data as Record<string, unknown>;
+  const { kontext, meddelanden, omfang = "kapitel" } = data as Record<string, unknown>;
+  if (omfang !== "kapitel" && omfang !== "rapport") return "Frågan har fel form.";
   if (typeof kontext !== "string" || kontext.length === 0 || kontext.length > GRANS.kontext) {
-    return "Kapitlets data saknas eller är för stor.";
+    return omfang === "rapport" ? "Rapportens data saknas eller är för stor." : "Kapitlets data saknas eller är för stor.";
   }
   if (!Array.isArray(meddelanden) || meddelanden.length === 0) return "Frågan saknas.";
   if (meddelanden.length > GRANS.meddelanden) return "Samtalet har blivit för långt. Börja ett nytt samtal.";
@@ -62,7 +84,7 @@ export function tolkaFraga(data: unknown): ChattFraga | string {
     lista.push({ roll, text });
   }
   if (lista[lista.length - 1].roll !== "user") return "Samtalet har fel form.";
-  return { kontext, meddelanden: lista };
+  return { kontext, omfang, meddelanden: lista };
 }
 
 /** Felmeddelande till läsaren. Detaljerna loggas på servern. */
@@ -125,8 +147,8 @@ export function skapaChattHanterare(klient: () => Anthropic): (forfragan: Reques
               // Låg ansträngning räcker för korta svar ur given data och håller nere tid och kostnad
               output_config: { effort: "low" },
               system: [
-                { type: "text", text: INSTRUKTION },
-                // Kapitlets data cachas, så att följdfrågor läser den till en tiondel av priset
+                { type: "text", text: INSTRUKTIONER[fraga.omfang] },
+                // Kapitlets eller rapportens data cachas, så att följdfrågor läser den till en tiondel av priset
                 { type: "text", text: `<rapportdata>\n${fraga.kontext}\n</rapportdata>`, cache_control: { type: "ephemeral" } },
               ],
               messages: fraga.meddelanden.map((meddelande) => ({ role: meddelande.roll, content: meddelande.text })),

@@ -51,6 +51,10 @@ function nyaAdresser() {
     { adress: "/", vanta: "[data-start-lage]" },
     ...Object.keys(manifest).map((vy) => ({ adress: `/#/sammanfattning?vy=${vy}`, vanta: "[data-sammanfattning]" })),
     ...kapitel,
+    // Läget Senaste månad (tid=senaste) för de kapitel som har det
+    { adress: "/#/?tid=senaste", vanta: "[data-start-lage]" },
+    { adress: "/#/sammanfattning?vy=ar&tid=senaste", vanta: "[data-sammanfattning]" },
+    ...kapitel.filter((post) => /skr-|befolkningens-halsa|personal-och-vardplatser/.test(post.adress)).map((post) => ({ ...post, adress: `${post.adress}&tid=senaste` })),
     { adress: "/#/begrepp", vanta: "[data-begrepp-sida]" },
     { adress: "/#/las", vanta: "[data-las-sida]" },
     { adress: "/#/om", vanta: "[data-om-sida]" },
